@@ -5,7 +5,7 @@
  * Variables expected (with defaults):
  *   $pageTitle     string
  *   $pageDesc      string
- *   $pageOgImg     string (optional, Standard assets/img/og-home.png)
+ *   $pageOgImg     string (optional, Standard assets/img/og/home.jpg – erzeugt mit tools/og/make.py)
  *   $root          string (Pfad-Präfix, i. d. R. visitfy_site_root() = '/')
  *   $canonicalPath string (optional, z. B. visitfy_page_url('faq'))
  *   $noCanonical   bool   (optional, z. B. 404-Seite)
@@ -22,7 +22,7 @@ visitfy_stats_log_request();
 if (!isset($root))      $root      = '';
 if (!isset($pageTitle)) $pageTitle = 'Visitfy | 360° Rundgänge für moderne Unternehmen';
 if (!isset($pageDesc))  $pageDesc  = 'Visitfy entwickelt professionelle 360° virtuelle Rundgänge für Unternehmen jeder Branche – realistisch, hochwertig und sofort einsatzbereit.';
-if (!isset($pageOgImg) || $pageOgImg === '') $pageOgImg = 'assets/img/og-home.png';
+if (!isset($pageOgImg) || $pageOgImg === '' || $pageOgImg === 'assets/img/og-home.png') $pageOgImg = 'assets/img/og/home.jpg';
 if (!isset($pageRobots)) $pageRobots = 'index, follow, max-image-preview:large, max-snippet:-1';
 if (!isset($jsonLd))    $jsonLd    = [];
 
@@ -35,6 +35,11 @@ if (!isset($canonicalPath)) {
 }
 $canonicalUrl = $siteUrl . $canonicalPath;
 $ogImgAbs = $pageOgImg !== '' ? (preg_match('#^https?://#', $pageOgImg) ? $pageOgImg : $siteUrl . '/' . ltrim($pageOgImg, '/')) : '';
+/* Neue Version eines Vorschaubilds = neue Adresse (Facebook, LinkedIn & Co. speichern Bilder lange) */
+if ($ogImgAbs !== '' && !preg_match('#^https?://#', $pageOgImg) && is_file(dirname(__DIR__) . '/' . ltrim($pageOgImg, '/'))) {
+    $ogImgAbs .= '?v=' . filemtime(dirname(__DIR__) . '/' . ltrim($pageOgImg, '/'));
+}
+$icon = static fn(string $path): string => htmlspecialchars($root . $path . (is_file(dirname(__DIR__) . '/' . $path) ? '?v=' . filemtime(dirname(__DIR__) . '/' . $path) : ''), ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
 <html lang="de">
@@ -63,6 +68,7 @@ $ogImgAbs = $pageOgImg !== '' ? (preg_match('#^https?://#', $pageOgImg) ? $pageO
   <meta property="og:image"       content="<?= htmlspecialchars($ogImgAbs, ENT_QUOTES, 'UTF-8') ?>">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
+  <meta property="og:image:alt"   content="<?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?>">
 <?php endif; ?>
 
   <!-- Twitter Card -->
@@ -76,9 +82,10 @@ $ogImgAbs = $pageOgImg !== '' ? (preg_match('#^https?://#', $pageOgImg) ? $pageO
   <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
 
   <!-- Favicon / Touch Icon -->
-  <link rel="icon" href="<?= htmlspecialchars($root, ENT_QUOTES, 'UTF-8') ?>assets/img/logo.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="<?= htmlspecialchars($root, ENT_QUOTES, 'UTF-8') ?>assets/img/logo.svg">
-  <link rel="mask-icon" href="<?= htmlspecialchars($root, ENT_QUOTES, 'UTF-8') ?>assets/img/logo.svg" color="#000000">
+  <link rel="icon" href="<?= $icon('favicon.ico') ?>" sizes="48x48">
+  <link rel="icon" href="<?= $icon('assets/img/icons/favicon.svg') ?>" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="<?= $icon('assets/img/icons/apple-touch-icon.png') ?>">
+  <link rel="manifest" href="<?= $icon('site.webmanifest') ?>">
 
   <!-- Schrift Inter (400/500/600) lokal – keine Verbindung zu Google (DSGVO, schneller) -->
   <link rel="preload" href="<?= htmlspecialchars($root, ENT_QUOTES, 'UTF-8') ?>assets/fonts/inter-latin-400.woff2" as="font" type="font/woff2" crossorigin>

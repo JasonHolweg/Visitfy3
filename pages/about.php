@@ -60,26 +60,25 @@ foreach ($aboutFeatures as $f) {
 }
 $navCurrent = 'about';
 
+$pageOgImg = 'assets/img/og/ueber-uns.jpg';
 require __DIR__ . '/../partials/head.php';
 require __DIR__ . '/../partials/header.php';
 ?>
 <main id="main-content">
 
 <section class="about-hero" aria-labelledby="about-h">
-  <div class="about-hero__copy">
-    <p class="phead__k"><?= vf_e((string)visitfy_get($contentConfig, 'about.eyebrow', 'Über uns')) ?></p>
-    <h1 id="about-h"><?= vf_e((string)visitfy_get($contentConfig, 'about.title', 'Über Visitfy')) ?></h1>
-    <p class="about-hero__lead"><?= vf_e((string)visitfy_get($contentConfig, 'about.paragraph_1', 'Wir machen Ihre Location digital erlebbar.')) ?></p>
-    <div class="about-hero__who">
+  <p class="phead__k"><?= vf_e((string)visitfy_get($contentConfig, 'about.eyebrow', 'Über uns')) ?></p>
+  <h1 id="about-h"><?= vf_e((string)visitfy_get($contentConfig, 'about.title', 'Über Visitfy')) ?></h1>
+  <p class="about-hero__lead"><?= vf_e((string)visitfy_get($contentConfig, 'about.paragraph_1', 'Wir machen Ihre Location digital erlebbar.')) ?></p>
+  <figure class="about-hero__who">
+    <?= vf_team_pic($contentConfig, ['sizes' => '(max-width: 900px) 110px, 160px', 'loading' => 'eager']) ?>
+    <figcaption>
       <b><?= vf_e((string)visitfy_get($contentConfig, 'team.kristian_name', 'Kristian Meister')) ?></b>
       <span><?= vf_e((string)visitfy_get($contentConfig, 'team.kristian_role', 'Geschäftsführer')) ?></span>
 <?php $who = trim((string)visitfy_get($contentConfig, 'team.kristian_text', '')); if ($who !== ''): ?>
       <p><?= vf_e($who) ?></p>
 <?php endif; ?>
-    </div>
-  </div>
-  <figure class="about-hero__photo">
-    <?= vf_team_pic($contentConfig, ['sizes' => '(max-width: 900px) 100vw, 45vw', 'loading' => 'eager', 'prio' => 'high']) ?>
+    </figcaption>
   </figure>
 </section>
 

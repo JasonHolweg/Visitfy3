@@ -47,8 +47,8 @@ if (!function_exists('vf_e')) {
     }
 
     /**
-     * Teamfoto aus dem Admin (team.kristian_photo). Die optimierte Fassung assets/img/v4/kristian-*
-     * gilt nur für genau das Foto, aus dem sie erzeugt wurde (Pfad + Dateigröße). Lädt jemand im Admin
+     * Teamfoto aus dem Admin (team.kristian_photo), klein als Porträt. Die optimierte Fassung
+     * assets/img/v4/kristian-portrait-* (Kopf und Schultern) gilt nur für genau das Foto, aus dem sie erzeugt wurde (Pfad + Dateigröße). Lädt jemand im Admin
      * ein neues Foto hoch, wird automatisch das Original gezeigt, nie ein veraltetes Bild.
      */
     function vf_team_pic(array $content, array $opt = []): string
@@ -60,8 +60,8 @@ if (!function_exists('vf_e')) {
         if ($photo === '' || (!$same && !is_file($file))) {
             return '';
         }
-        if ($same && vf_has_img('kristian', 920)) {
-            return vf_pic('kristian', [480, 920], $opt + ['alt' => $name . ' von Visitfy mit 3D-Kamera auf dem Stativ', 'w' => 920, 'h' => 1150, 'lqip' => true]);
+        if ($same && vf_has_img('kristian-portrait', 560)) {
+            return vf_pic('kristian-portrait', [320, 560], $opt + ['alt' => $name . ' von Visitfy mit 3D-Kamera', 'w' => 560, 'h' => 700, 'lqip' => true]);
         }
         return '<img src="' . vf_e(visitfy_site_root() . ltrim($photo, '/')) . '" alt="' . vf_e($opt['alt'] ?? $name) . '"'
             . (isset($opt['class']) ? ' class="' . vf_e($opt['class']) . '"' : '')
@@ -85,6 +85,17 @@ if (!function_exists('vf_e')) {
             }
         }
         return null;
+    }
+
+    /** Fünf Sterne (Kundenbewertung), einfarbig in currentColor. */
+    function vf_stars(): string
+    {
+        $star = '<path d="M12 1.8l3.1 6.4 7 1-5.1 4.9 1.2 7L12 17.8l-6.2 3.3 1.2-7-5.1-4.9 7-1z"/>';
+        $out = '';
+        for ($k = 0; $k < 5; $k++) {
+            $out .= '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' . $star . '</svg>';
+        }
+        return $out;
     }
 
     function vf_has_img(string $name, int $width): bool

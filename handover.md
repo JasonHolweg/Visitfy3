@@ -1,6 +1,6 @@
 # Handover – Visitfy3
 
-Stand: 2026-12-07 · Branch: `redesign/v4` (Design 2026, Phase 29) auf Basis von `seo/phase-0` (`e018b8b`, Live-Stand bis Phase 28)
+Stand: 2026-12-07 · Branch: `redesign/v4` (Design 2026, Phasen 29–30); Phase 29 live seit 7.12.2026 (`913a646`)
 
 ## Deploy
 
@@ -187,6 +187,14 @@ Stand: 2026-12-07 · Branch: `redesign/v4` (Design 2026, Phase 29) auf Basis von
   - [x] 29g Datenschutz: Spam-Schutz-Hinweis gilt für Anfrage- und Partnerformular (`patch-data.php` 6/6b). Admin-Codeeditor zeigt `site.css`, `site.js`, `hero.js`. Deploy-Prüfung auf neue Marker (`site.css`, `ph__num`, Formular-Token) und JSON-Antwort des Anfrageformulars. `.htaccess`: MIME-Typen für AVIF/WebP/WOFF2. `.py` wird nie deployt
   - [x] 29h Im Design 2026 ungenutzte Admin-Felder: `hero.*`, `intro.*` + `script-config.json`, `mockup*`, `marquee.*`, `vergleich.*`, `warum360.*`, `tours_text.*`, `ablauf.*`, `final_cta.*`, `button_fx.*`, `cases.*` außer `items[].stat1_*`, `testimonials.*` außer `items[].text`/`author`, `kontakt_text.*` außer `email`, `about.panel_badge`/`difference_title`/`perfection_*`, `team.eyebrow`/`title`, `partner.*` außer `card_1-3_title`, `form_title`, `form_submit_text`. Genutzt: `seo.*`, `kpi.items` (nur Rundgänge gesamt), `faq.items`, `about.eyebrow`/`title`/`paragraph_1`/`features*`, `team.kristian_*`, `footer.*`, `tours.json`
 
+- [x] **Phase 30 – Feinschliff nach Go-live (7.12.2026)**
+  - [x] 30a Kristian klein: Porträt-Ausschnitt `kristian-portrait-*` (Kopf/Schultern, ohne Gemini-Zeichen) im Ablauf (64 px neben „Termin anfragen“) und auf Über uns; großes Foto entfällt. Das Original im Admin trägt das Zeichen weiter (nur Rückfall, wenn ein neues Foto hochgeladen wird)
+  - [x] 30b Ein Anfrageformular für Startseite und /kontakt: `partials/inquiry.php` (Name, E-Mail, Nachricht optional, Datenschutz); `kontakt.php` nimmt alte Felder (Firma, Telefon, Branche) weiterhin an
+  - [x] 30c Live-Rundgänge wieder untereinander (sticky Stapel wie früher), Bühne in begrenzter Größe, damit die Vorschaubilder scharf sind; der echte Rundgang startet per Klick im Rahmen (Matterport erst dann, wie in der Datenschutzerklärung), mit Vollbild und Schließen; Kundenlogos springen zum passenden Rundgang
+  - [x] 30d FAQ auf allen Seiten dunkel, kompakt, zweispaltig; 5 Sterne zu den Kundenstimmen in „Was ein Rundgang bringt“ (nur optisch, bewusst ohne Bewertungs-Schema)
+  - [x] 30e Handy flüssig: Hero auf Touch/≤ 900 px im „flip“-Modus (nur die Bild-Ebene schrumpft per transform ins Display, Laptop blendet ein), Foto→Rundgang nur noch mit transform/opacity statt clip-path/top/left, Schweben/Neigen der Geräte nur mit Maus, Navigation ohne Weichzeichner auf Touch. Gemessen (Handy-Emulation, 4× CPU): Raster-Arbeit Hero −88 %, Foto→Rundgang −82 %, Stil-Neuberechnung Hero −87 %, durchgehend 60 fps
+  - [x] 30f Favicon (`favicon.ico`, `assets/img/icons/`, `site.webmanifest`) und Vorschaubilder je Seite (`assets/img/og/*.jpg`, 1200 × 630, mit `?v=`); neu erzeugen mit `python3 tools/og/make.py` gegen einen lokalen PHP-Server (Vorlage `tools/og/og.php`, wird nie deployt)
+
 ## SEO/GEO-Plan (Stand 17.10.2026)
 
 - [ ] Phase 0 live: Sitemap in Google Search Console einreichen, Bing Webmaster Tools (Import aus GSC), Datenschutz-Absatz zur Statistik; in Cloudflare prüfen, dass KI-Crawler nicht blockiert werden (Sicherheit → Bots / KI-Crawler-Steuerung) – sonst sind robots.txt-Freigaben und llms.txt wirkungslos
@@ -202,7 +210,7 @@ Stand: 2026-12-07 · Branch: `redesign/v4` (Design 2026, Phase 29) auf Basis von
 
 ## Offen / Roadmap
 
-- [ ] Design 2026 live: Ergebnis-Prozente (+35 % usw. aus Admin › Case Studies) belegen oder ersetzen; Teamfoto trägt unten rechts noch das Gemini-Zeichen
+- [ ] Ergebnis-Prozente (+35 % usw. aus Admin › Case Studies) belegen oder ersetzen
 - [ ] Datenschutz Abschnitt 5 nennt „System-Font-Stack“, Inter liegt seit 28g lokal auf dem Server (keine Drittanbieter) → Satz anpassen
 - [ ] Cookie-Hinweis: Text „Für die beste Nutzererfahrung …“ passt nicht – das einzige Cookie ist die Einwilligung, Anfragen im Admin zu speichern; Hinweis umformulieren oder streichen
 - [ ] Visuelles QA des Apple-Refactors live (Hero ≥1024 px, Nav-Blur, Partikel-Dichte, Mobile)

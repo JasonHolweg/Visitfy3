@@ -7,7 +7,7 @@ Die Seiten nutzen sie über vf_pic() aus partials/ui.php; fehlt ein Bild, zeigen
 
   python3 tools/v4-images.py tour    <quelle.jpg> <matterport-id>   → tour-<id>-{640,1024,1440,2000}  (16:9)
   python3 tools/v4-images.py partner <quelle.jpg> <slug> [thumb.jpg] → partner/<slug>-{480,800} (4:5) + -thumb.webp
-  python3 tools/v4-images.py team    <quelle.png>                   → kristian-{480,920} (4:5)
+  python3 tools/v4-images.py team    <quelle.png> [--box x,y,b,h]   → kristian-portrait-{320,560} (4:5, kleines Porträt)
 
 Braucht Pillow ≥ 11.3 mit AVIF (pip install --upgrade pillow). Quellen möglichst groß, Zuschnitt mittig.
 Neues Teamfoto: danach in partials/ui.php (vf_team_pic) die Dateigröße des Originals eintragen.
@@ -21,7 +21,7 @@ OUT = ROOT / 'assets' / 'img' / 'v4'
 JOBS = {
     'tour': {'ratio': (16, 9), 'widths': [640, 1024, 1440, 2000], 'name': 'tour-{key}', 'focus': 0.5},
     'partner': {'ratio': (4, 5), 'widths': [480, 800], 'name': 'partner/{key}', 'focus': 0.35},
-    'team': {'ratio': (4, 5), 'widths': [480, 920], 'name': 'kristian', 'focus': 0.3},
+    'team': {'ratio': (4, 5), 'widths': [320, 560], 'name': 'kristian-portrait', 'focus': 0.3},
 }
 
 
@@ -58,14 +58,23 @@ def main():
         sys.exit(1)
     if not features.check('avif'):
         sys.exit('Pillow ohne AVIF – bitte „pip install --upgrade pillow“.')
+    argv = sys.argv[1:]
+    box = None
+    if '--box' in argv:
+        i = argv.index('--box')
+        box = [int(v) for v in argv[i + 1].split(',')]
+        del argv[i:i + 2]
+    sys.argv = [sys.argv[0]] + argv
     kind, src = sys.argv[1], Path(sys.argv[2])
     job = JOBS[kind]
-    key = sys.argv[3] if len(sys.argv) > 3 else ''
+    key = sys.argv[3] if len(sys.argv) > 3 and not sys.argv[3].startswith('--') else ''
     if kind != 'team' and not key:
         sys.exit('Name fehlt (Matterport-ID bzw. Slug).')
     name = job['name'].format(key=key)
 
     im = ImageOps.exif_transpose(Image.open(src)).convert('RGB')
+    if box:  # eigener Ausschnitt x,y,Breite,Höhe (z. B. Kopf und Schultern)
+        im = im.crop((box[0], box[1], box[0] + box[2], box[1] + box[3]))
     im = crop(im, job['ratio'], job['focus'])
     made = []
     for w in job['widths']:

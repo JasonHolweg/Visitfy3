@@ -155,7 +155,7 @@ $faq = [
 
 $pageTitle = 'Partner werden bei Visitfy | 360°-Rundgänge verkaufen';
 $pageDesc  = 'Visitfy-Partner machen im Schnitt ' . $eur($avgRevenue) . ' € Umsatz im Monat mit rund ' . $avgTours . ' 360°-Rundgängen. ' . $partners . ' Partner deutschlandweit, viele Regionen sind noch frei, vor allem im Süden.';
-$pageOgImg = 'assets/img/og-partner.png';
+$pageOgImg = 'assets/img/og/partner.jpg';
 $navCurrent = 'partner';
 $navCta = ['Partner werden', '#partner-form'];
 
@@ -361,7 +361,7 @@ require __DIR__ . '/../partials/header.php';
 </section>
 
 <!-- 8 · FAQ (identisch mit FAQPage-Schema) -->
-<section class="faq white" id="faq" aria-labelledby="pw-faq-title">
+<section class="faq" id="faq" aria-labelledby="pw-faq-title">
   <h2 class="h2 up" id="pw-faq-title">Alles zur Partnerschaft</h2>
   <div class="faq__list">
 <?php foreach ($faq as $f): ?>

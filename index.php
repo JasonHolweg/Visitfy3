@@ -73,6 +73,7 @@ foreach (array_values($tours) as $t) {
         'url' => $url,
         'title' => trim((string)($t['title'] ?? 'Rundgang')),
         'tag' => trim((string)($t['tag'] ?? '')),
+        'desc' => vf_first_sentence(html_entity_decode((string)($t['description'] ?? ''), ENT_QUOTES, 'UTF-8')),
     ];
 }
 
@@ -186,6 +187,7 @@ require __DIR__ . '/partials/header.php';
       <p class="result__num"><?= $resultNum($r['value']) ?></p>
       <p class="result__label"><?= vf_e($r['label']) ?></p>
 <?php if ($r['quote'] !== ''): ?>
+      <p class="result__stars" role="img" aria-label="5 von 5 Sternen"><?= vf_stars() ?></p>
       <blockquote class="result__quote"><p>„<?= vf_e($r['quote']) ?>“</p></blockquote>
 <?php endif; ?>
       <figcaption class="result__who"><?= vf_e($r['who']) ?></figcaption>
@@ -196,26 +198,33 @@ require __DIR__ . '/partials/header.php';
 <?php endif; ?>
 
 <?php if ($tourList): ?>
-<!-- 4 · RUNDGÄNGE: randlos, ein Klick und man steht drin -->
+<!-- 4 · RUNDGÄNGE: untereinander gestapelt, scharf in begrenzter Größe; der echte Rundgang startet per Klick im Rahmen -->
 <section class="tours" id="rundgaenge" aria-labelledby="tours-h">
-  <h2 class="tours__label" id="tours-h">Live-Rundgänge</h2>
-  <p class="tours__hint">Echter Rundgang, kein Video.</p>
+  <div class="tours__head">
+    <h2 class="h2 up" id="tours-h">Live-Rundgänge.</h2>
+    <p class="tours__sub up">Echte Rundgänge, kein Video. Klicken und umsehen.</p>
+  </div>
 <?php foreach ($tourList as $i => $t):
   $poster = vf_has_img('tour-' . $t['mid'], 2000)
-      ? vf_pic('tour-' . $t['mid'], [640, 1024, 1440, 2000], ['class' => 'tour__img', 'alt' => $t['title'] . ': Blick in den Rundgang', 'sizes' => '(max-aspect-ratio: 16/9) 178vh, 100vw', 'w' => 2000, 'h' => 1125, 'lqip' => true])
+      ? vf_pic('tour-' . $t['mid'], [640, 1024, 1440, 2000], ['class' => 'tour__img', 'alt' => $t['title'] . ': Blick in den Rundgang', 'sizes' => '(max-width: 760px) 190vw, min(100vw, 158svh)', 'w' => 2000, 'h' => 1125, 'lqip' => true])
       : '<img class="tour__img" src="https://my.matterport.com/api/v1/player/models/' . vf_e($t['mid']) . '/thumb?width=1600&amp;dis=1" alt="' . vf_e($t['title']) . ': Blick in den Rundgang" width="1600" height="900" loading="lazy" decoding="async">';
 ?>
-  <figure class="tour<?= $i === 0 ? ' is-active' : '' ?>" id="tour-<?= $t['id'] ?>" data-tour="<?= $t['id'] ?>" role="tabpanel" aria-labelledby="tab-<?= $t['id'] ?>">
-    <?= $poster ?>
-    <figcaption class="tour__cap"><?php if ($t['tag'] !== ''): ?><p class="tour__tag"><?= vf_e($t['tag']) ?></p><?php endif; ?><p class="tour__name"><?= vf_e($t['title']) ?></p><a class="btn" href="<?= vf_e($t['url']) ?>" data-embed="<?= vf_e($t['url'] . '&play=1&qs=1') ?>" data-title="360°-Rundgang <?= vf_e($t['title']) ?>" target="_blank" rel="noopener"><?= vf_cube() ?>Rundgang betreten</a></figcaption>
-  </figure>
+  <span class="tour__anchor" id="tour-<?= $t['id'] ?>" aria-hidden="true"></span>
+  <article class="tour" data-tour="<?= $t['id'] ?>" style="--i:<?= $i ?>" aria-labelledby="tour-<?= $t['id'] ?>-h">
+    <header class="tour__head">
+      <span class="tour__num" aria-hidden="true"><?= sprintf('%02d', $i + 1) ?></span>
+      <h3 class="tour__name" id="tour-<?= $t['id'] ?>-h"><?= vf_e($t['title']) ?></h3>
+      <?php if ($t['tag'] !== ''): ?><p class="tour__tag"><?= vf_e($t['tag']) ?></p><?php endif; ?>
+    </header>
+    <div class="tour__stage">
+      <?= $poster ?>
+      <a class="btn tour__go" href="<?= vf_e($t['url']) ?>" data-embed="<?= vf_e($t['url'] . '&play=1&qs=1') ?>" data-title="360°-Rundgang <?= vf_e($t['title']) ?>" target="_blank" rel="noopener"><?= vf_cube() ?>Rundgang starten</a>
+      <button class="tour__close" type="button" hidden>Schließen</button>
+      <button class="tour__full" type="button" data-url="<?= vf_e($t['url']) ?>" hidden>Vollbild</button>
+    </div>
+    <?php if ($t['desc'] !== ''): ?><p class="tour__desc"><?= vf_e($t['desc']) ?></p><?php endif; ?>
+  </article>
 <?php endforeach; ?>
-  <div class="tours__tabs" role="tablist" aria-label="Rundgang wählen">
-<?php foreach ($tourList as $i => $t): ?>
-    <button class="tab" type="button" role="tab" id="tab-<?= $t['id'] ?>" aria-controls="tour-<?= $t['id'] ?>" aria-selected="<?= $i === 0 ? 'true' : 'false' ?>"<?= $i === 0 ? '' : ' tabindex="-1"' ?>><i></i><?= vf_e($t['title']) ?><?php if ($t['tag'] !== ''): ?><small><?= vf_e($t['tag']) ?></small><?php endif; ?></button>
-<?php endforeach; ?>
-  </div>
-  <button class="btn tours__close" type="button" hidden>Rundgang schließen</button>
 </section>
 <?php endif; ?>
 
@@ -246,19 +255,19 @@ require __DIR__ . '/partials/header.php';
   </div>
 </section>
 
-<!-- 7 · ABLAUF -->
+<!-- 7 · ABLAUF: drei Schritte, Ansprechpartner klein -->
 <section class="steps white" id="ablauf" aria-labelledby="steps-h">
-  <figure class="steps__photo">
-    <?= vf_team_pic($contentConfig, ['sizes' => '(max-width: 860px) 100vw, 50vw']) ?>
-    <figcaption>Kristian Meister, Visitfy</figcaption>
-  </figure>
-  <div class="steps__body">
-    <h2 class="h2 up" id="steps-h">In 5 Tagen online.</h2>
-    <ol class="steps__list up">
-      <li><b>Gespräch</b><span>Wir klären Ziele und Aufnahmetag. Kostenlos.</span></li>
-      <li><b>Aufnahme</b><span>Wir scannen Ihre Räume vor Ort und stören dabei kaum.</span></li>
-      <li><b>Online</b><span>Spätestens 5&nbsp;Tage danach, auf Ihrer Website und bei Google.</span></li>
-    </ol>
+  <h2 class="h2 up" id="steps-h">In 5 Tagen online.</h2>
+  <ol class="steps__list up">
+    <li><i aria-hidden="true">1</i><b>Gespräch</b><span>Wir klären Ziele und Aufnahmetag. Kostenlos.</span></li>
+    <li><i aria-hidden="true">2</i><b>Aufnahme</b><span>Wir scannen Ihre Räume vor Ort und stören dabei kaum.</span></li>
+    <li><i aria-hidden="true">3</i><b>Online</b><span>Spätestens 5&nbsp;Tage danach, auf Ihrer Website und bei Google.</span></li>
+  </ol>
+  <div class="steps__foot up">
+    <figure class="who">
+      <?= vf_team_pic($contentConfig, ['sizes' => '64px']) ?>
+      <figcaption><b><?= vf_e((string)visitfy_get($contentConfig, 'team.kristian_name', 'Kristian Meister')) ?></b><span>Ihr Ansprechpartner</span></figcaption>
+    </figure>
     <a class="btn btn--dark" href="#kontakt">Termin anfragen</a>
   </div>
 </section>
@@ -278,7 +287,7 @@ require __DIR__ . '/partials/header.php';
 
 <?php if ($faqItems): ?>
 <!-- 9 · FAQ -->
-<section class="faq light" id="faq" aria-labelledby="faq-h">
+<section class="faq" id="faq" aria-labelledby="faq-h">
   <h2 class="h2 up" id="faq-h">Häufige Fragen</h2>
   <div class="faq__list">
 <?php foreach ($faqItems as $f): ?>
@@ -289,25 +298,8 @@ require __DIR__ . '/partials/header.php';
 </section>
 <?php endif; ?>
 
-<!-- 10 · KONTAKT -->
-<section class="contact" id="kontakt" aria-labelledby="contact-h">
-  <div class="up">
-    <h2 class="h2" id="contact-h">Bereit für Ihren Rundgang?</h2>
-    <p class="contact__sub">Kostenloses Angebot. Antwort in unter 24&nbsp;Stunden.</p>
-    <p class="contact__direct"><a href="tel:+4915206955260">+49 1520 6955260</a><a href="mailto:info@visitfy.de">info@visitfy.de</a></p>
-  </div>
-  <form class="form up" action="<?= vf_e(visitfy_page_url('kontakt')) ?>" method="post" data-ajax data-ok="Danke! Ihre Anfrage ist da. Wir melden uns in unter 24 Stunden." novalidate>
-    <div class="hp" aria-hidden="true"><label for="hp_website_home">Website</label><input type="text" id="hp_website_home" name="hp_website" tabindex="-1" autocomplete="off"></div>
-    <input type="hidden" name="ft" value="<?= vf_e(visitfy_formguard_token('kontakt')) ?>">
-    <label class="field"><span>Name</span><input name="name" autocomplete="name" maxlength="120" required></label>
-    <label class="field"><span>E-Mail</span><input type="email" name="email" autocomplete="email" maxlength="200" required></label>
-    <label class="field field--wide"><span>Was möchten Sie zeigen? <em>optional</em></span><textarea name="nachricht" rows="2" maxlength="3000"></textarea></label>
-    <label class="check"><input type="checkbox" name="dsgvo" value="1" required><span>Ich habe die <a href="<?= vf_e(visitfy_page_url('datenschutz')) ?>">Datenschutzhinweise</a> gelesen und bin mit der Verarbeitung meiner Angaben zur Bearbeitung der Anfrage einverstanden.</span></label>
-    <?= visitfy_turnstile_widget() ?>
-    <button class="btn" type="submit">Angebot anfragen</button>
-    <p class="form__msg" role="status" hidden></p>
-  </form>
-</section>
+<!-- 10 · KONTAKT (dieselbe Sektion wie /kontakt, partials/inquiry.php) -->
+<?php require __DIR__ . '/partials/inquiry.php'; ?>
 
 </main>
 

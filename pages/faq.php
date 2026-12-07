@@ -50,6 +50,7 @@ $jsonLd = [[
 ]];
 
 $navCurrent = 'faq';
+$pageOgImg = 'assets/img/og/faq.jpg';
 require __DIR__ . '/../partials/head.php';
 require __DIR__ . '/../partials/header.php';
 ?>
@@ -59,8 +60,8 @@ require __DIR__ . '/../partials/header.php';
     <h1>Häufige Fragen</h1>
     <p class="phead__sub">Alles Wichtige zu 360°-Rundgängen, Ablauf, Kosten und Branchen.</p>
   </header>
-  <section class="faq light" id="faq" aria-label="Fragen und Antworten">
-    <div class="faq__list" style="margin-top:0">
+  <section class="faq faq--page" id="faq" aria-label="Fragen und Antworten">
+    <div class="faq__list">
 <?php foreach ($faqs as $f): ?>
       <details><summary><?= vf_e($f['q']) ?><i aria-hidden="true"></i></summary><div class="faq__a"><?= $f['a'] ?></div></details>
 <?php endforeach; ?>

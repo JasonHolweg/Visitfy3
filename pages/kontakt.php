@@ -267,54 +267,19 @@ if ($isPost) {
     header('Cache-Control: no-store');
 }
 
-$old = static fn(string $key): string => $formSent ? '' : vf_e((string)($_POST[$key] ?? ''));
-$branchen = [
-    'gastronomie'  => 'Gastronomie',
-    'hotel'        => 'Hotel und Wellness',
-    'immobilien'   => 'Immobilien',
-    'einzelhandel' => 'Einzelhandel und Showroom',
-    'praxis'       => 'Praxis und Medizin',
-    'fitness'      => 'Fitness und Sport',
-    'sonstiges'    => 'Sonstiges',
-];
-$selBranche = $formSent ? '' : (string)($_POST['branche'] ?? '');
 $navCurrent = 'kontakt';
-$navCta = ['Angebot anfragen', '#anfrage'];
+$navCta = ['Angebot anfragen', '#kontakt'];
+/* Ohne JavaScript: Meldung und eingegebene Werte zurück ins Formular */
+$inqTag = 'h1';
+$inqClass = 'contact--page';
+$inqState = ['sent' => $formSent, 'error' => $formError, 'old' => $isPost ? $_POST : []];
 
+$pageOgImg = 'assets/img/og/kontakt.jpg';
 require __DIR__ . '/../partials/head.php';
 require __DIR__ . '/../partials/header.php';
 ?>
 <main id="main-content">
-
-<section class="contact contact--page" id="anfrage" aria-labelledby="k-h">
-  <div>
-    <p class="phead__k">Kontakt</p>
-    <h1 class="h2" id="k-h">Angebot anfragen.</h1>
-    <p class="contact__sub">Kostenlos und unverbindlich. Antwort in unter 24&nbsp;Stunden.</p>
-    <p class="contact__direct"><a href="tel:+4915206955260">+49 1520 6955260</a><a href="mailto:<?= vf_e($contactEmail) ?>"><?= vf_e($contactEmail) ?></a></p>
-  </div>
-  <form class="form" action="<?= vf_e(visitfy_page_url('kontakt')) ?>" method="post" data-ajax data-ok="Danke! Ihre Anfrage ist da. Wir melden uns in unter 24 Stunden." novalidate>
-    <div class="hp" aria-hidden="true"><label for="hp_website">Website</label><input type="text" id="hp_website" name="hp_website" tabindex="-1" autocomplete="off"></div>
-    <input type="hidden" name="ft" value="<?= vf_e(visitfy_formguard_token('kontakt')) ?>">
-    <label class="field"><span>Name</span><input name="name" autocomplete="name" maxlength="120" required value="<?= $old('name') ?>"></label>
-    <label class="field"><span>E-Mail</span><input type="email" name="email" autocomplete="email" maxlength="200" required value="<?= $old('email') ?>"></label>
-    <label class="field"><span>Firma <em>optional</em></span><input name="firma" autocomplete="organization" maxlength="160" value="<?= $old('firma') ?>"></label>
-    <label class="field"><span>Telefon <em>optional</em></span><input type="tel" name="telefon" autocomplete="tel" maxlength="40" value="<?= $old('telefon') ?>"></label>
-    <label class="field field--wide"><span>Branche <em>optional</em></span><select name="branche"><option value="">Bitte wählen</option><?php foreach ($branchen as $val => $label): ?><option value="<?= vf_e($val) ?>"<?= $selBranche === $val ? ' selected' : '' ?>><?= vf_e($label) ?></option><?php endforeach; ?></select></label>
-    <label class="field field--wide"><span>Was möchten Sie zeigen? <em>optional</em></span><textarea name="nachricht" rows="3" maxlength="3000"><?= $old('nachricht') ?></textarea></label>
-    <label class="check"><input type="checkbox" name="dsgvo" value="1" required<?= !$formSent && !empty($_POST['dsgvo']) ? ' checked' : '' ?>><span>Ich habe die <a href="<?= vf_e(visitfy_page_url('datenschutz')) ?>">Datenschutzhinweise</a> gelesen und bin mit der Verarbeitung meiner Angaben zur Bearbeitung der Anfrage einverstanden.</span></label>
-    <?= visitfy_turnstile_widget() ?>
-    <button class="btn" type="submit">Angebot anfragen</button>
-<?php if ($formSent): ?>
-    <p class="form__msg is-ok" role="status">Danke! Ihre Anfrage ist da. Wir melden uns in unter 24 Stunden.</p>
-<?php elseif ($formError !== ''): ?>
-    <p class="form__msg is-err" role="status"><?= vf_e($formError) ?></p>
-<?php else: ?>
-    <p class="form__msg" role="status" hidden></p>
-<?php endif; ?>
-  </form>
-</section>
-
+<?php require __DIR__ . '/../partials/inquiry.php'; ?>
 </main>
 
 <?php require __DIR__ . '/../partials/footer.php'; ?>

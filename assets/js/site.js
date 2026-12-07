@@ -51,64 +51,46 @@
     nums.forEach((el) => numIO.observe(el));
   }
 
-  /* Rundgänge: Auswahl, Autoplay, echter Rundgang per Klick */
-  const tours = $('.tours');
-  let pickTour = () => {};
-  if (tours) {
-    const tabs = $$('[role="tab"]', tours);
-    const panels = $$('.tour', tours);
-    const closeBtn = $('.tours__close', tours);
-    let idx = 0, auto = !still, seen = false, timer = 0;
-    const arm = () => {
-      clearTimeout(timer);
-      tours.classList.toggle('is-auto', auto && seen);
-      const bar = $('[aria-selected="true"] i', tours);
-      if (bar) { bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = ''; }
-      if (auto && seen) timer = setTimeout(() => set(idx + 1), 7000);
-    };
-    const set = (n, byUser) => {
-      idx = (n + tabs.length) % tabs.length;
-      tabs.forEach((t, k) => { const on = k === idx; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
-      panels.forEach((p, k) => p.classList.toggle('is-active', k === idx));
-      if (byUser) auto = false;
-      arm();
-    };
-    pickTour = (id) => { const k = panels.findIndex((p) => p.dataset.tour === id); if (k > -1) set(k, true); };
-    tabs.forEach((t, k) => {
-      t.addEventListener('click', () => set(k, true));
-      t.addEventListener('keydown', (e) => {
-        const map = { ArrowRight: idx + 1, ArrowLeft: idx - 1, Home: 0, End: tabs.length - 1 };
-        if (e.key in map) { e.preventDefault(); set(map[e.key], true); tabs[idx].focus(); }
-      });
-    });
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver(([en]) => { seen = en.isIntersecting; arm(); }, { threshold: 0.5 }).observe(tours);
-    }
-    tours.addEventListener('click', (e) => {
-      const a = e.target.closest('[data-embed]');
-      if (!a || preview) return; /* Vorschau: der Link öffnet den Rundgang in einem neuen Tab */
-      e.preventDefault();
-      const frame = document.createElement('iframe');
-      frame.className = 'tour__frame';
-      frame.src = a.dataset.embed;
-      frame.title = a.dataset.title || '360°-Rundgang';
-      frame.allow = 'fullscreen; xr-spatial-tracking';
-      frame.setAttribute('allowfullscreen', '');
-      a.closest('.tour').append(frame);
-      tours.classList.add('is-live');
-      auto = false;
-      arm();
-      closeBtn.hidden = false;
-      closeBtn.focus();
-    });
-    closeBtn.addEventListener('click', () => {
-      $$('.tour__frame', tours).forEach((f) => f.remove());
-      tours.classList.remove('is-live');
-      closeBtn.hidden = true;
-      $('.tour.is-active [data-embed]', tours)?.focus();
+  /* Rundgänge: der echte Rundgang startet per Klick im Rahmen (Matterport lädt erst dann); Vollbild und Schließen */
+  const tourSec = $('.tours');
+  const pickTour = (id) => {
+    const a = document.getElementById('tour-' + id);
+    if (a) a.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+  };
+  if (tourSec) {
+    const controls = (stage, live) => $$('.tour__full, .tour__close', stage).forEach((b) => { b.hidden = !live; });
+    tourSec.addEventListener('click', (e) => {
+      const go = e.target.closest('[data-embed]');
+      const full = e.target.closest('.tour__full');
+      const close = e.target.closest('.tour__close');
+      if (go) {
+        if (preview) return; /* Vorschau: der Link öffnet den Rundgang in einem neuen Tab */
+        e.preventDefault();
+        const stage = go.closest('.tour__stage');
+        const frame = document.createElement('iframe');
+        frame.className = 'tour__frame';
+        frame.src = go.dataset.embed;
+        frame.title = go.dataset.title || '360°-Rundgang';
+        frame.allow = 'fullscreen; xr-spatial-tracking';
+        frame.setAttribute('allowfullscreen', '');
+        stage.append(frame);
+        controls(stage, true);
+        frame.focus();
+      } else if (full) {
+        const stage = full.closest('.tour__stage');
+        const open = () => window.open(full.dataset.url, '_blank', 'noopener');
+        if (document.fullscreenEnabled && stage.requestFullscreen) stage.requestFullscreen().catch(open);
+        else if (stage.webkitRequestFullscreen) stage.webkitRequestFullscreen();
+        else open();
+      } else if (close) {
+        const stage = close.closest('.tour__stage');
+        $('.tour__frame', stage)?.remove();
+        controls(stage, false);
+        $('[data-embed]', stage)?.focus();
+      }
     });
   }
-  $$('[data-go]').forEach((a) => a.addEventListener('click', () => pickTour(a.dataset.go)));
+  $$('[data-go]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); pickTour(a.dataset.go); }));
 
   /* Foto oder Rundgang: der Ausschnitt öffnet sich zum ganzen Raum */
   const rev = $('.reveal');
@@ -117,21 +99,33 @@
     rev.classList.add('reveal--scroll');
     const stage = $('.reveal__stage', rev), clip = $('.reveal__clip', rev), img = $('.reveal__img', rev);
     const frame = $('.reveal__frame', rev), capA = $('.reveal__a', rev), capB = $('.reveal__b', rev), shade = $('.reveal__shade', rev);
-    let last = -1;
+    /* Nur transform und opacity (läuft auf der Grafikkarte): Der Ausschnitt ist der skalierte Rahmen
+       .reveal__clip, das Bild darin wird gegenskaliert und bleibt dadurch unverzerrt. */
+    let last = -1, w0 = 0.3, h0 = 0.46;
+    const place = () => {
+      const small = stage.clientWidth < 760;
+      w0 = small ? 0.66 : 0.3;
+      h0 = small ? 0.38 : 0.46;
+      frame.style.left = frame.style.right = ((1 - w0) / 2 * 100) + '%';
+      frame.style.top = frame.style.bottom = ((1 - h0) / 2 * 100) + '%';
+      last = -1;
+    };
+    place();
+    addEventListener('resize', place);
     revCtl = () => {
       const r = rev.getBoundingClientRect();
-      const vh = stage.clientHeight, vw = stage.clientWidth;
+      const vh = stage.clientHeight;
       if (r.bottom < -vh || r.top > vh * 2) return;
       const p = clamp(-r.top / Math.max(1, rev.offsetHeight - vh));
       if (Math.abs(p - last) < 0.0004) return;
       last = p;
       const e = ease(clamp((p - 0.12) / 0.58));
-      const small = vw < 760;
-      const w0 = small ? 0.66 : 0.3, h0 = small ? 0.38 : 0.46;
-      const ix = ((1 - w0) / 2) * (1 - e) * 100, iy = ((1 - h0) / 2) * (1 - e) * 100;
-      clip.style.clipPath = `inset(${iy.toFixed(3)}% ${ix.toFixed(3)}% ${iy.toFixed(3)}% ${ix.toFixed(3)}%)`;
-      img.style.transform = `scale(${(1.14 - 0.14 * e).toFixed(4)})`;
-      frame.style.cssText = `top:${iy}%;bottom:${iy}%;left:${ix}%;right:${ix}%;opacity:${clamp(1 - e / 0.3)}`;
+      const sx = w0 + (1 - w0) * e, sy = h0 + (1 - h0) * e, k = 1.14 - 0.14 * e;
+      clip.style.transform = `scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
+      img.style.transform = `scale(${(k / sx).toFixed(4)},${(k / sy).toFixed(4)})`;
+      const fo = clamp(1 - e / 0.3);
+      frame.style.opacity = fo;
+      if (fo > 0) frame.style.transform = `scale(${(sx / w0).toFixed(4)},${(sy / h0).toFixed(4)})`;
       capA.style.opacity = clamp(1 - (p - 0.1) / 0.14);
       const eb = ease(clamp((p - 0.7) / 0.14));
       capB.style.opacity = eb;
@@ -162,7 +156,8 @@
   frameUpdate();
 
   /* Geräte: leichtes Schweben und Neigung zum Mauszeiger */
-  if (!still && wraps.length && 'IntersectionObserver' in window) {
+  /* Nur mit Maus: auf Touch-Geräten bleiben die Geräte ruhig (keine Arbeit pro Bild beim Scrollen) */
+  if (!still && wraps.length && 'IntersectionObserver' in window && matchMedia('(hover: hover) and (pointer: fine)').matches) {
     measureDevs();
     const T = { x: 0, y: 0, tx: 0, ty: 0 };
     addEventListener('pointermove', (e) => {

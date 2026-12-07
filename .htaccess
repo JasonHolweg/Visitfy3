@@ -208,4 +208,5 @@ ErrorDocument 404 /404.php
   AddType image/avif           .avif
   AddType image/webp           .webp
   AddType font/woff2           .woff2
+  AddType application/manifest+json .webmanifest
 </IfModule>
