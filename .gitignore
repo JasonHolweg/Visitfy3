@@ -31,3 +31,7 @@ assets/data/cache/
 .vscode/
 *.swp
 *.swo
+
+# Python-Zwischendateien (tools/, ops/)
+__pycache__/
+*.pyc
