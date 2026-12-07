@@ -12,8 +12,10 @@
  *   $pageRobots    string (optional)
  *   $jsonLd        array  (optional, Liste von JSON-LD-Objekten aus partials/schema.php)
  *   $pageSchemaKey string (alt, nur noch Rückfall: 'impressum' | 'datenschutz' … → visitfy_render_jsonld() aus cms.php)
+ *   $headExtra     string (optional, z. B. Preload für das Hero-Bild aus vf_preload())
  */
 require_once __DIR__ . '/cms.php';
+require_once __DIR__ . '/ui.php';
 require_once __DIR__ . '/stats.php';
 visitfy_stats_log_request();
 
@@ -43,7 +45,7 @@ $ogImgAbs = $pageOgImg !== '' ? (preg_match('#^https?://#', $pageOgImg) ? $pageO
   <meta name="robots" content="<?= htmlspecialchars($pageRobots, ENT_QUOTES, 'UTF-8') ?>">
   <meta name="author" content="Visitfy">
   <meta name="publisher" content="Visitfy">
-  <meta name="theme-color" content="#061423">
+  <meta name="theme-color" content="#000000">
 <?php if (empty($noCanonical)): ?>
   <link rel="canonical" href="<?= htmlspecialchars($canonicalUrl, ENT_QUOTES, 'UTF-8') ?>">
   <link rel="alternate" hreflang="de-DE" href="<?= htmlspecialchars($canonicalUrl, ENT_QUOTES, 'UTF-8') ?>">
@@ -76,20 +78,21 @@ $ogImgAbs = $pageOgImg !== '' ? (preg_match('#^https?://#', $pageOgImg) ? $pageO
   <!-- Favicon / Touch Icon -->
   <link rel="icon" href="<?= htmlspecialchars($root, ENT_QUOTES, 'UTF-8') ?>assets/img/logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="<?= htmlspecialchars($root, ENT_QUOTES, 'UTF-8') ?>assets/img/logo.svg">
-  <link rel="mask-icon" href="<?= htmlspecialchars($root, ENT_QUOTES, 'UTF-8') ?>assets/img/logo.svg" color="#061423">
+  <link rel="mask-icon" href="<?= htmlspecialchars($root, ENT_QUOTES, 'UTF-8') ?>assets/img/logo.svg" color="#000000">
 
   <!-- Schrift Inter (400/500/600) lokal – keine Verbindung zu Google (DSGVO, schneller) -->
   <link rel="preload" href="<?= htmlspecialchars($root, ENT_QUOTES, 'UTF-8') ?>assets/fonts/inter-latin-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="<?= htmlspecialchars($root, ENT_QUOTES, 'UTF-8') ?>assets/fonts/inter-latin-600.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" as="image" href="<?= htmlspecialchars($root, ENT_QUOTES, 'UTF-8') ?>assets/img/logo.svg" type="image/svg+xml">
-  <style>
+  <link rel="preload" href="<?= htmlspecialchars($root, ENT_QUOTES, 'UTF-8') ?>assets/fonts/inter-latin-500.woff2" as="font" type="font/woff2" crossorigin>
+<?= isset($headExtra) ? '  ' . $headExtra . "\n" : '' ?>  <style>
     @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('<?= htmlspecialchars($root, ENT_QUOTES, 'UTF-8') ?>assets/fonts/inter-latin-400.woff2') format('woff2'); }
     @font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url('<?= htmlspecialchars($root, ENT_QUOTES, 'UTF-8') ?>assets/fonts/inter-latin-500.woff2') format('woff2'); }
     @font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('<?= htmlspecialchars($root, ENT_QUOTES, 'UTF-8') ?>assets/fonts/inter-latin-600.woff2') format('woff2'); }
   </style>
 
-  <!-- Stylesheet -->
-  <link rel="stylesheet" href="<?= htmlspecialchars($root, ENT_QUOTES, 'UTF-8') ?>assets/css/style.css?v=<?= filemtime(dirname(__DIR__) . '/assets/css/style.css') ?>">
+  <!-- Stylesheet (Design 2026, alle Seiten) -->
+  <link rel="stylesheet" href="<?= htmlspecialchars(vf_asset('assets/css/site.css'), ENT_QUOTES, 'UTF-8') ?>">
+  <script>document.documentElement.classList.add('js')</script>
 
   <!-- Strukturierte Daten (Schema.org JSON-LD) -->
 <?php if ($jsonLd): ?>

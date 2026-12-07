@@ -1,7 +1,7 @@
 <?php
 /**
  * Visitfy3 – pages/faq.php
- * FAQ with Accordion (Vanilla JS)
+ * Häufige Fragen (Design 2026): native <details>, Inhalt identisch mit dem FAQPage-Schema.
  */
 require __DIR__ . '/../partials/cms.php';
 $root = visitfy_site_root();
@@ -49,47 +49,27 @@ $jsonLd = [[
     ],
 ]];
 
+$navCurrent = 'faq';
 require __DIR__ . '/../partials/head.php';
 require __DIR__ . '/../partials/header.php';
 ?>
-
 <main id="main-content">
-
-  <section class="page-hero">
-    <div class="container">
-      <p class="section-eyebrow fade-up">Antworten</p>
-      <h1 class="fade-up delay-1">Häufige Fragen</h1>
-      <p class="fade-up delay-2">
-        Alles Wichtige zu 360° Rundgängen, Ablauf, Kosten und Branchen auf einen Blick.
-     </p>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="container">
-      <div class="faq-list fade-up">
-<?php foreach ($faqs as $i => $f): ?>
-        <div class="faq-item">
-          <button class="faq-question" aria-expanded="false" aria-controls="faq-a<?= $i ?>" id="faq-q<?= $i ?>">
-            <?= htmlspecialchars($f['q'], ENT_QUOTES, 'UTF-8') ?>
-            <span class="faq-arrow" aria-hidden="true">▼</span>
-          </button>
-          <div class="faq-answer" role="region" id="faq-a<?= $i ?>" aria-labelledby="faq-q<?= $i ?>">
-            <div class="faq-answer-inner">
-              <?= $f['a'] ?>
-            </div>
-          </div>
-        </div>
+  <header class="phead">
+    <p class="phead__k">Antworten</p>
+    <h1>Häufige Fragen</h1>
+    <p class="phead__sub">Alles Wichtige zu 360°-Rundgängen, Ablauf, Kosten und Branchen.</p>
+  </header>
+  <section class="faq light" id="faq" aria-label="Fragen und Antworten">
+    <div class="faq__list" style="margin-top:0">
+<?php foreach ($faqs as $f): ?>
+      <details><summary><?= vf_e($f['q']) ?><i aria-hidden="true"></i></summary><div class="faq__a"><?= $f['a'] ?></div></details>
 <?php endforeach; ?>
-      </div><!-- /.faq-list -->
-
-      <div class="text-center" style="margin-top:4rem">
-        <p style="color:var(--text-dim);margin-bottom:1.5rem">Noch Fragen? Wir helfen gerne persönlich weiter.</p>
-        <a href="<?= htmlspecialchars(visitfy_page_url('kontakt'), ENT_QUOTES, 'UTF-8') ?>" class="btn btn-primary">Jetzt Kontakt aufnehmen</a>
-      </div>
     </div>
   </section>
-
+  <section class="cta-band" aria-label="Kontakt">
+    <h2 class="h2">Noch Fragen? Wir helfen persönlich.</h2>
+    <a class="btn" href="<?= vf_e(visitfy_page_url('kontakt')) ?>">Kostenloses Angebot</a>
+  </section>
 </main>
 
 <?php require __DIR__ . '/../partials/footer.php'; ?>

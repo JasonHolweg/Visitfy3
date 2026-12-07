@@ -136,9 +136,9 @@ function admin_editable_files(): array
         'Partner Page (pages/partner.php)' => 'pages/partner.php',
         'Impressum (pages/impressum.php)' => 'pages/impressum.php',
         'Datenschutz (pages/datenschutz.php)' => 'pages/datenschutz.php',
-        'Stylesheet (assets/css/style.css)' => 'assets/css/style.css',
-        'Main Script (assets/js/main.js)' => 'assets/js/main.js',
-        'Intro Script (assets/js/intro.js)' => 'assets/js/intro.js',
+        'Stylesheet (assets/css/site.css)' => 'assets/css/site.css',
+        'Script (assets/js/site.js)' => 'assets/js/site.js',
+        'Hero-Animation (assets/js/hero.js)' => 'assets/js/hero.js',
         'Tour Data (assets/data/tours.json)' => 'assets/data/tours.json',
     ];
 }

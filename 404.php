@@ -1,7 +1,7 @@
 <?php
 /**
  * Visitfy3 – 404.php
- * Fehlerseite für Adressen, die es nicht gibt (ErrorDocument 404 in .htaccess).
+ * Fehlerseite für Adressen, die es nicht gibt (ErrorDocument 404 in .htaccess). Design 2026.
  */
 http_response_code(404);
 require __DIR__ . '/partials/cms.php';
@@ -14,18 +14,15 @@ $noCanonical = true;
 require __DIR__ . '/partials/head.php';
 require __DIR__ . '/partials/header.php';
 ?>
-
 <main id="main-content">
-  <section class="page-hero">
-    <div class="container">
-      <p class="section-eyebrow">Fehler 404</p>
-      <h1>Diese Seite gibt es nicht.</h1>
-      <p>Vielleicht wurde sie verschoben oder die Adresse hat sich geändert. Hier geht es weiter:</p>
-      <div style="display:flex;gap:0.75rem;justify-content:center;flex-wrap:wrap;margin-top:2rem">
-        <a href="<?= htmlspecialchars(visitfy_page_url('home'), ENT_QUOTES, 'UTF-8') ?>" class="btn btn-primary">Zur Startseite</a>
-        <a href="<?= htmlspecialchars(visitfy_page_url('kontakt'), ENT_QUOTES, 'UTF-8') ?>" class="btn btn-secondary">Rundgang anfragen</a>
-        <a href="<?= htmlspecialchars(visitfy_page_url('partner'), ENT_QUOTES, 'UTF-8') ?>" class="btn btn-secondary">Partner werden</a>
-      </div>
+  <section class="nf">
+    <p class="nf__num" aria-hidden="true">404</p>
+    <h1>Diese Seite gibt es nicht.</h1>
+    <p>Vielleicht wurde sie verschoben. Hier geht es weiter:</p>
+    <div class="nf__cta">
+      <a class="btn" href="<?= vf_e(visitfy_page_url('home')) ?>">Zur Startseite</a>
+      <a class="link" href="<?= vf_e(visitfy_page_url('kontakt')) ?>">Rundgang anfragen</a>
+      <a class="link" href="<?= vf_e(visitfy_page_url('partner')) ?>">Partner werden</a>
     </div>
   </section>
 </main>

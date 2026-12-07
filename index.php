@@ -29,15 +29,16 @@ if ($page !== '' && isset($allowed[$page])) {
     exit;
 }
 
-/* ── Homepage ────────────────────────────────────────────── */
+
+/* ── Startseite · Design 2026 („v4“) ─────────────────────── */
 require_once __DIR__ . '/partials/turnstile.php';
-$root      = visitfy_base_path();
+require_once __DIR__ . '/partials/ui.php';
+require_once __DIR__ . '/partials/formguard.php';
+$root = visitfy_site_root();
 
 $contentConfig = visitfy_load_json(__DIR__ . '/assets/data/content.json', []);
-
-$pageTitle = (string)visitfy_get($contentConfig, 'seo.home_title', 'Visitfy | 360° Rundgänge für moderne Unternehmen');
-$pageDesc  = (string)visitfy_get($contentConfig, 'seo.home_desc', 'Visitfy entwickelt professionelle 360° virtuelle Rundgänge für Unternehmen jeder Branche – realistisch, hochwertig und sofort einsatzbereit für Website und Google Business.');
-$pageSchemaKey = 'home';
+$pageTitle = (string)visitfy_get($contentConfig, 'seo.home_title', '360°-Rundgang erstellen lassen für Ihr Unternehmen | Visitfy');
+$pageDesc  = (string)visitfy_get($contentConfig, 'seo.home_desc', 'Virtuelle 360°-Rundgänge für Gastronomie, Hotels, Praxen, Immobilien und Handel – vor Ort aufgenommen, schnell online, für Ihre Website und Google.');
 
 require_once __DIR__ . '/partials/schema.php';
 $canonicalPath = visitfy_page_url('home');
@@ -52,705 +53,262 @@ $jsonLd = [[
     ],
 ]];
 
+/* Hero: Rundgang der Buddha Lounge, randlos; wird beim Scrollen zum Laptop-Display */
+$heroImg = 'tour-1VKyHfuxX8J';
+$heroWidths = [640, 1024, 1440, 2000];
+$heroSizes = '(max-aspect-ratio: 8/5) 160vh, 100vw';
+$headExtra = vf_preload($heroImg, $heroWidths, $heroSizes);
+$navCurrent = 'home';
+
+/* Rundgänge (Admin › Rundgänge, tours.json) */
+$tours = visitfy_load_json(__DIR__ . '/assets/data/tours.json', []);
+$tourList = [];
+foreach (array_values($tours) as $t) {
+    $url = (string)($t['matterportUrl'] ?? '');
+    $mid = vf_matterport_id($url);
+    if ($mid === '' || !preg_match('#^https://my\.matterport\.com/show/\?m=[a-zA-Z0-9]+$#', $url)) continue;
+    $tourList[] = [
+        'id' => 't' . count($tourList),
+        'mid' => $mid,
+        'url' => $url,
+        'title' => trim((string)($t['title'] ?? 'Rundgang')),
+        'tag' => trim((string)($t['tag'] ?? '')),
+    ];
+}
+
+/* Kundenlogos (Ordner assets/img/client-logos, gepflegt im Admin › Medien) */
+$logoFiles = glob(__DIR__ . '/assets/img/client-logos/*.{png,jpg,jpeg,webp,svg}', GLOB_BRACE) ?: [];
+natsort($logoFiles);
+$norm = static function (string $s): string {
+    $s = strtr(mb_strtolower($s), ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss', 'ø' => 'oe']);
+    return preg_replace('/[^a-z0-9]+/', '', $s);
+};
+$logoScale = ['dan-bo-moebler' => .74, 'flora' => .7, 'wuestenrot' => .82, 'buddha-lounge' => 1.04];
+$logos = [];
+foreach ($logoFiles as $file) {
+    $base = pathinfo($file, PATHINFO_FILENAME);
+    $size = @getimagesize($file) ?: [320, 320];
+    $ratio = $size[1] > 0 ? $size[0] / $size[1] : 1;
+    $k = $logoScale[$base] ?? max(.68, min(1.04, 1 / sqrt(max(.2, $ratio))));
+    $tokens = array_filter(explode('-', $base), static fn($x) => strlen($x) >= 4);
+    $tokens[] = implode('', array_slice(explode('-', $base), 0, 2));
+    $go = '';
+    foreach ($tourList as $t) {
+        foreach ($tokens as $tok) {
+            if ($tok !== '' && strpos($norm($t['title']), $norm($tok)) !== false) { $go = $t['id']; break 2; }
+        }
+    }
+    $logos[] = ['src' => 'assets/img/client-logos/' . rawurlencode(basename($file)), 'v' => (int)@filemtime($file), 'alt' => ucwords(str_replace('-', ' ', $base)), 'w' => (int)$size[0], 'h' => (int)$size[1], 'k' => $k, 'go' => $go];
+}
+
+/* Anzahl Rundgänge (KPI mit {rundgaenge} aus dem CRM oder fester Wert) */
+$toursOnline = '';
+if ($tc = vf_tours_count($contentConfig)) {
+    $toursOnline = ($tc[1] ? 'Über ' : '') . number_format($tc[0], 0, ',', '.') . ' Rundgänge online.';
+}
+
+/* Ergebnisse + Kundenstimmen (Admin › Inhalte: Case Studies und Kundenstimmen, gleiche Reihenfolge) */
+$cases = array_values((array)visitfy_get($contentConfig, 'cases.items', []));
+$voices = array_values((array)visitfy_get($contentConfig, 'testimonials.items', []));
+$results = [];
+foreach (array_slice($cases, 0, 3) as $i => $c) {
+    $value = trim((string)($c['stat1_value'] ?? ''));
+    if ($value === '') continue;
+    $voice = $voices[$i] ?? [];
+    $results[] = [
+        'value' => $value,
+        'label' => trim((string)($c['stat1_label'] ?? '')),
+        'quote' => vf_first_sentence(html_entity_decode((string)($voice['text'] ?? ''), ENT_QUOTES, 'UTF-8')),
+        'who' => html_entity_decode(trim((string)($voice['author'] ?? ($c['title'] ?? ''))), ENT_QUOTES, 'UTF-8'),
+    ];
+}
+$resultNum = static function (string $v): string {
+    if (preg_match('/^([+\-−]?)\s*(\d{1,4})\s*(%?)$/u', $v, $m)) {
+        return '<span data-to="' . (int)$m[2] . '" data-pre="' . vf_e($m[1]) . '">' . vf_e($m[1] . $m[2]) . '</span>' . ($m[3] !== '' ? '<small>%</small>' : '');
+    }
+    return vf_e($v);
+};
+
+/* FAQ (Admin › Inhalte › FAQ), sichtbar und als Schema */
+$faqItems = (array)visitfy_get($contentConfig, 'faq.items', []);
+
+/* Partner-Netzwerk für die Karte */
+$net = require __DIR__ . '/partials/partner-network.php';
+
 require __DIR__ . '/partials/head.php';
 require __DIR__ . '/partials/header.php';
-
-/* Load tours data */
-$toursJson = file_get_contents(__DIR__ . '/assets/data/tours.json');
-$tours     = $toursJson ? json_decode($toursJson, true) : [];
-if (!is_array($tours)) $tours = [];
-
-/* Load client logos for marquee */
-$clientLogoFiles = glob(__DIR__ . '/assets/img/client-logos/*.{png,jpg,jpeg,webp,avif,svg}', GLOB_BRACE);
-if (!is_array($clientLogoFiles)) {
-  $clientLogoFiles = [];
-}
-natsort($clientLogoFiles);
-$clientLogoFiles = array_values($clientLogoFiles);
-
-$marqueeLogoFiles = $clientLogoFiles;
-if (count($clientLogoFiles) > 0) {
-  /* Ensure enough logos for seamless marquee: duplicate set 5x, then double for CSS loop */
-  $repeatedLogos = $clientLogoFiles;
-  while (count($repeatedLogos) < count($clientLogoFiles) * 5) {
-    $repeatedLogos = array_merge($repeatedLogos, $clientLogoFiles);
-  }
-  /* Double the full set so CSS translateX(-50%) creates seamless loop */
-  $marqueeLogoFiles = array_merge($repeatedLogos, $repeatedLogos);
-}
-
-$heroWords = visitfy_get($contentConfig, 'hero.rotating_words', ['SICHTBARKEIT.', 'VERTRAUEN.', 'ANFRAGEN.']);
-if (!is_array($heroWords) || !$heroWords) {
-  $heroWords = ['SICHTBARKEIT.', 'VERTRAUEN.', 'ANFRAGEN.'];
-}
-$heroWords = array_values(array_map(static fn($v) => trim((string)$v), $heroWords));
-$heroWords = array_values(array_filter($heroWords, static fn($v) => $v !== ''));
-if (!$heroWords) {
-  $heroWords = ['SICHTBARKEIT.', 'VERTRAUEN.', 'ANFRAGEN.'];
-}
-
-$kpiItems = visitfy_get($contentConfig, 'kpi.items', []);
-if (!is_array($kpiItems) || !$kpiItems) {
-  $kpiItems = [
-    ['target' => '40', 'suffix' => '%', 'label' => '+ längere Verweildauer auf Ihrer Website'],
-    ['target' => '5', 'suffix' => 'Tage', 'label' => 'maximal, bis Ihr Rundgang online ist'],
-    ['target' => '{rundgaenge}', 'suffix' => '', 'label' => 'umgesetzte Rundgänge'],
-    ['target' => '98', 'suffix' => '%', 'label' => 'zufriedene Kunden'],
-  ];
-}
-
 ?>
+<main id="main-content">
 
-<!-- ══════════════════════════════════════════════════════════
-     INTRO / PRELOADER OVERLAY
-     Nur beim ersten Besuch der Session — Flag wird vor dem
-     Rendern geprüft, damit das Overlay nicht kurz aufblitzt.
-══════════════════════════════════════════════════════════ -->
-<script>
-/* Intro nur beim Einstieg von außen und höchstens einmal pro Sitzung – vor dem ersten Rendern entschieden. */
-(function () {
-  var d = document.documentElement;
-  try {
-    var r = document.referrer, o = location.origin;
-    if ((r && r.indexOf(o) === 0) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      d.classList.add('no-intro');
-    }
-  } catch (e) {}
-  try {
-    if (sessionStorage.getItem('visitfyIntroSeen') === '1') { d.classList.add('intro-seen', 'no-intro'); }
-  } catch (e) {}
-})();
-</script>
-<div id="intro" role="presentation" aria-hidden="true">
-  <canvas id="intro-canvas"></canvas>
-  <div id="intro-text">
-    <img src="<?= htmlspecialchars(visitfy_url('assets/img/visitfy-logo.svg'), ENT_QUOTES, 'UTF-8') ?>" alt="Visitfy" class="intro-logo-mark">
-    <p><?= htmlspecialchars((string)visitfy_get($contentConfig, 'intro.tagline', '360° Rundgänge die begeistern'), ENT_QUOTES, 'UTF-8') ?></p>
-    <p class="scroll-hint"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'intro.hint', 'Klicken zum Fortfahren'), ENT_QUOTES, 'UTF-8') ?></p>
+<!-- 1 · HERO: der Rundgang randlos, dann wird er zum Laptop-Display -->
+<section class="hero" id="start" aria-labelledby="hero-h">
+  <div class="hero__stage">
+    <div class="hero__copy">
+      <h1 class="hero__h1" id="hero-h"><span class="hero__kicker">360°-Rundgänge für Ihr Unternehmen</span><span class="hero__title">Treten Sie ein.</span></h1>
+      <p class="hero__sub">Kunden sehen sich bei Ihnen um, bevor sie kommen. In maximal 5&nbsp;Tagen online.</p>
+      <div class="hero__cta">
+        <a class="btn" href="#kontakt">Kostenloses Angebot</a>
+        <a class="link" href="#rundgaenge">Rundgänge ansehen</a>
+      </div>
+    </div>
+    <div class="hero__scene" aria-hidden="true">
+      <div class="dev hero__laptop" data-tilt><?= vf_device('laptop', vf_pic($heroImg, $heroWidths, ['class' => 'device__media', 'sizes' => $heroSizes, 'loading' => 'eager', 'prio' => 'high', 'w' => 2000, 'h' => 1125, 'lqip' => true]), '16 / 10') ?></div>
+      <div class="dev hero__tablet" data-tilt><?= vf_device('tablet', vf_pic('tablet-dollhouse', [480, 800], ['class' => 'device__media', 'sizes' => '(max-width: 760px) 34vw, 17vw', 'prio' => 'low', 'loading' => 'eager', 'w' => 800, 'h' => 1046]), '2043 / 2672') ?></div>
+      <div class="dev hero__phone" data-tilt><?= vf_device('phone', vf_pic('phone-dollhouse', [400, 640], ['class' => 'device__media', 'sizes' => '(max-width: 760px) 26vw, 12vw', 'prio' => 'low', 'loading' => 'eager', 'w' => 640, 'h' => 1391]), '1206 / 2622') ?></div>
+    </div>
+    <div class="hero__shade"></div>
+    <p class="hero__tag">Auf jedem Gerät. <span>Ohne App.</span></p>
   </div>
-  <button id="skip-btn" type="button"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'intro.skip_button', 'Überspringen ↓'), ENT_QUOTES, 'UTF-8') ?></button>
-</div>
+</section>
+<script>
+<?= file_get_contents(__DIR__ . '/assets/js/hero.js') ?>
+</script>
 
-<!-- ══════════════════════════════════════════════════════════
-     MAIN CONTENT (hidden until intro exits)
-══════════════════════════════════════════════════════════ -->
-<div id="main-content" style="opacity:0;">
-
-  <!-- ══ 1) HERO ════════════════════════════════════════════ -->
-  <section class="hero" aria-labelledby="hero-heading">
-    <div class="hero-canvas-wrap" aria-hidden="true">
-      <canvas id="hero-canvas" aria-hidden="true"></canvas>
-    </div>
-
-    <div class="hero-inner">
-      <div class="hero-text">
-        <!-- Zielgruppen-Signal: sofortige Selbstidentifikation -->
-        <p class="hero-eyebrow fade-up delay-1"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'hero.eyebrow', 'Gastronomie · Hotels · Praxen · Showrooms'), ENT_QUOTES, 'UTF-8') ?></p>
-
-        <!-- H1: "Mehr [rotierendes Wort]" + statische zweite Zeile -->
-        <h1 id="hero-heading" class="fade-up delay-2"
-            aria-label="<?= htmlspecialchars((string)visitfy_get($contentConfig, 'hero.prefix', 'Mehr') . ' ' . implode(' / ', $heroWords) . ' – ' . (string)visitfy_get($contentConfig, 'hero.headline', 'Durch 360° Rundgänge.'), ENT_QUOTES, 'UTF-8') ?>">
-          <span class="hero-rotating-prefix"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'hero.prefix', 'Mehr'), ENT_QUOTES, 'UTF-8') ?> </span><br><span class="hero-rotating-word" data-hero-rotate-word><?= htmlspecialchars((string)($heroWords[0] ?? 'SICHTBARKEIT.'), ENT_QUOTES, 'UTF-8') ?></span><br>
-          <span><?= htmlspecialchars((string)visitfy_get($contentConfig, 'hero.headline', 'Durch 360° Rundgänge.'), ENT_QUOTES, 'UTF-8') ?></span>
-        </h1>
-
-        <!-- Subline: Mechanismus + Geschwindigkeit als Differenzierungsmerkmal -->
-        <p class="hero-subline fade-up delay-3">
-          <?= htmlspecialchars((string)visitfy_get($contentConfig, 'hero.subline', 'Visitfy digitalisiert Ihre Location – professionell, in maximal 5 Tagen online.'), ENT_QUOTES, 'UTF-8') ?>
-        </p>
-
-        <!-- Trust-Row: Einwände abbauen, bevor der Besucher abspringt -->
-<?php
-  $heroTrustItems = visitfy_get($contentConfig, 'hero.trust_items', ['Kostenlos & unverbindlich', 'In max. 5 Tagen online', 'Antwort in unter 24h']);
-  if (!is_array($heroTrustItems) || !$heroTrustItems) $heroTrustItems = ['Kostenlos & unverbindlich', 'In max. 5 Tagen online', 'Antwort in unter 24h'];
-?>
-        <div class="hero-trust-row fade-up delay-4">
-<?php foreach ($heroTrustItems as $heroTrustItem): ?>
-          <span class="hero-trust-pill">
-            <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l3.5 3.5L13 4"/></svg>
-            <?= htmlspecialchars(trim((string)$heroTrustItem), ENT_QUOTES, 'UTF-8') ?>
-          </span>
+<?php if ($logos): ?>
+<!-- 2 · LOGOS -->
+<section class="logos" aria-labelledby="logos-h">
+  <h2 class="logos__label up" id="logos-h"><?php if ($toursOnline !== ''): ?><b><?= vf_e($toursOnline) ?></b> Unter anderem für<?php else: ?>Bereits im Einsatz bei<?php endif; ?></h2>
+  <ul class="logos__list up">
+<?php foreach ($logos as $l): $img = '<img src="' . vf_e($root . $l['src'] . '?v=' . $l['v']) . '" alt="' . vf_e($l['alt']) . '" style="--k:' . round($l['k'], 2) . '" width="' . $l['w'] . '" height="' . $l['h'] . '" loading="lazy" decoding="async">'; ?>
+    <li><?= $l['go'] !== '' ? '<a href="#rundgaenge" data-go="' . vf_e($l['go']) . '">' . $img . '</a>' : $img ?></li>
 <?php endforeach; ?>
-        </div>
-
-        <!-- CTAs: Primary stark, Secondary klar nachgeordnet -->
-        <div class="hero-actions fade-up delay-5">
-          <a href="<?= htmlspecialchars(visitfy_url((string)visitfy_get($contentConfig, 'hero.button_primary_link', 'pages/kontakt.php')), ENT_QUOTES, 'UTF-8') ?>" class="btn btn-primary js-btnfx-hero-primary"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'hero.button_primary_text', 'Kostenloses Angebot anfragen'), ENT_QUOTES, 'UTF-8') ?></a>
-          <a href="<?= htmlspecialchars(visitfy_url((string)visitfy_get($contentConfig, 'hero.button_secondary_link', '#tours')), ENT_QUOTES, 'UTF-8') ?>" class="btn btn-secondary js-btnfx-hero-secondary"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'hero.button_secondary_text', 'Live-Demos ansehen'), ENT_QUOTES, 'UTF-8') ?></a>
-        </div>
-      </div>
-
-      <!-- Hero Tour Teasers: floating thumbnails as decorative hint -->
-<?php
-  $heroTeasers = array_slice(array_values($tours), 0, 3);
-?>
-<?php if ($heroTeasers): ?>
-      <aside class="hero-tours" aria-label="Vorschau: Beispiel-Rundgänge">
-<?php foreach ($heroTeasers as $tIdx => $teaser):
-  $teaserUrl = (string)($teaser['matterportUrl'] ?? '');
-  $teaserModel = '';
-  if (preg_match('#m=([a-zA-Z0-9]+)#', $teaserUrl, $tm)) $teaserModel = $tm[1];
-  if ($teaserModel === '') continue;
-  $teaserTitle = trim((string)($teaser['title'] ?? ''));
-  $teaserTag   = trim((string)($teaser['tag']   ?? ''));
-  $teaserThumb = 'https://my.matterport.com/api/v1/player/models/' . $teaserModel . '/thumb?width=720&dis=1';
-?>
-        <a class="hero-tour-card hero-tour-<?= $tIdx + 1 ?>" href="#tours" aria-label="Rundgang ansehen: <?= htmlspecialchars($teaserTitle, ENT_QUOTES, 'UTF-8') ?>">
-          <img src="<?= htmlspecialchars($teaserThumb, ENT_QUOTES, 'UTF-8') ?>" alt="" loading="eager" decoding="async" onerror="this.classList.add('is-broken')">
-<?php if ($teaserTag !== ''): ?>
-          <span class="hero-tour-tag"><?= htmlspecialchars($teaserTag, ENT_QUOTES, 'UTF-8') ?></span>
+  </ul>
+</section>
 <?php endif; ?>
-        </a>
-<?php endforeach; ?>
-      </aside>
+
+<?php if ($results): ?>
+<!-- 3 · ERGEBNISSE MIT STIMMEN -->
+<section class="results light" id="ergebnisse" aria-labelledby="res-h">
+  <h2 class="h2 up" id="res-h">Was ein Rundgang bringt.</h2>
+  <div class="results__grid">
+<?php foreach ($results as $r): ?>
+    <figure class="result up">
+      <p class="result__num"><?= $resultNum($r['value']) ?></p>
+      <p class="result__label"><?= vf_e($r['label']) ?></p>
+<?php if ($r['quote'] !== ''): ?>
+      <blockquote class="result__quote"><p>„<?= vf_e($r['quote']) ?>“</p></blockquote>
 <?php endif; ?>
-    </div>
-
-    <div class="hero-scroll" aria-hidden="true">Scroll</div>
-  </section>
-
-
-  <!-- ══ 2) GERÄTE MOCKUP ═════════════════════════════════ -->
-<?php
-  $mockupDesktop = trim((string)visitfy_get($contentConfig, 'mockup.desktop_img', ''));
-  $mockupTablet  = trim((string)visitfy_get($contentConfig, 'mockup.tablet_img', ''));
-  $mockupPhone   = trim((string)visitfy_get($contentConfig, 'mockup.phone_img', ''));
-?>
-  <section class="section mockup-section" id="mockup" aria-labelledby="mockup-heading">
-    <div class="container">
-      <p class="section-eyebrow fade-up text-center"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'mockup_text.eyebrow', 'So sieht es aus'), ENT_QUOTES, 'UTF-8') ?></p>
-      <h2 class="section-title fade-up delay-1 text-center" id="mockup-heading"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'mockup_text.title', 'Ihr Rundgang – auf jedem Gerät'), ENT_QUOTES, 'UTF-8') ?></h2>
-      <p class="section-sub fade-up delay-2 text-center" style="margin-inline:auto">
-        <?= htmlspecialchars((string)visitfy_get($contentConfig, 'mockup_text.sub', 'Ob Desktop, Tablet oder Smartphone – Ihr 360° Rundgang sieht überall perfekt aus.'), ENT_QUOTES, 'UTF-8') ?>
-      </p>
-
-      <div class="mockup-devices" data-flyin-group>
-        <!-- Laptop Mockup -->
-        <div class="mockup-laptop mockup-device flyin-item flyin-item--left">
-          <div class="mockup-laptop-screen">
-<?php if ($mockupDesktop !== '' && is_file(__DIR__ . '/' . $mockupDesktop)): ?>
-            <img src="<?= htmlspecialchars(visitfy_url($mockupDesktop), ENT_QUOTES, 'UTF-8') ?>" alt="Rundgang auf Laptop" loading="eager" fetchpriority="high" decoding="async">
-<?php else: ?>
-            <div class="mockup-placeholder" aria-label="Laptop-Vorschau">
-              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M2 17h20"/><path d="M6 21h12"/></svg>
-              <span>Laptop-Bild einfügen</span>
-            </div>
+      <figcaption class="result__who"><?= vf_e($r['who']) ?></figcaption>
+    </figure>
+<?php endforeach; ?>
+  </div>
+</section>
 <?php endif; ?>
-          </div>
-        </div>
-        <!-- Tablet Mockup -->
-        <div class="mockup-tablet mockup-device flyin-item flyin-item--bottom">
-          <div class="mockup-tablet-screen">
-<?php if ($mockupTablet !== '' && is_file(__DIR__ . '/' . $mockupTablet)): ?>
-            <img src="<?= htmlspecialchars(visitfy_url($mockupTablet), ENT_QUOTES, 'UTF-8') ?>" alt="Rundgang auf Tablet" loading="eager" fetchpriority="high" decoding="async">
-<?php else: ?>
-            <div class="mockup-placeholder" aria-label="Tablet-Vorschau">
-              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="19" r="1"/></svg>
-              <span>Tablet</span>
-            </div>
+
+<?php if ($tourList): ?>
+<!-- 4 · RUNDGÄNGE: randlos, ein Klick und man steht drin -->
+<section class="tours" id="rundgaenge" aria-labelledby="tours-h">
+  <h2 class="tours__label" id="tours-h">Live-Rundgänge</h2>
+  <p class="tours__hint">Echter Rundgang, kein Video.</p>
+<?php foreach ($tourList as $i => $t):
+  $poster = vf_has_img('tour-' . $t['mid'], 2000)
+      ? vf_pic('tour-' . $t['mid'], [640, 1024, 1440, 2000], ['class' => 'tour__img', 'alt' => $t['title'] . ': Blick in den Rundgang', 'sizes' => '(max-aspect-ratio: 16/9) 178vh, 100vw', 'w' => 2000, 'h' => 1125, 'lqip' => true])
+      : '<img class="tour__img" src="https://my.matterport.com/api/v1/player/models/' . vf_e($t['mid']) . '/thumb?width=1600&amp;dis=1" alt="' . vf_e($t['title']) . ': Blick in den Rundgang" width="1600" height="900" loading="lazy" decoding="async">';
+?>
+  <figure class="tour<?= $i === 0 ? ' is-active' : '' ?>" id="tour-<?= $t['id'] ?>" data-tour="<?= $t['id'] ?>" role="tabpanel" aria-labelledby="tab-<?= $t['id'] ?>">
+    <?= $poster ?>
+    <figcaption class="tour__cap"><?php if ($t['tag'] !== ''): ?><p class="tour__tag"><?= vf_e($t['tag']) ?></p><?php endif; ?><p class="tour__name"><?= vf_e($t['title']) ?></p><a class="btn" href="<?= vf_e($t['url']) ?>" data-embed="<?= vf_e($t['url'] . '&play=1&qs=1') ?>" data-title="360°-Rundgang <?= vf_e($t['title']) ?>" target="_blank" rel="noopener"><?= vf_cube() ?>Rundgang betreten</a></figcaption>
+  </figure>
+<?php endforeach; ?>
+  <div class="tours__tabs" role="tablist" aria-label="Rundgang wählen">
+<?php foreach ($tourList as $i => $t): ?>
+    <button class="tab" type="button" role="tab" id="tab-<?= $t['id'] ?>" aria-controls="tour-<?= $t['id'] ?>" aria-selected="<?= $i === 0 ? 'true' : 'false' ?>"<?= $i === 0 ? '' : ' tabindex="-1"' ?>><i></i><?= vf_e($t['title']) ?><?php if ($t['tag'] !== ''): ?><small><?= vf_e($t['tag']) ?></small><?php endif; ?></button>
+<?php endforeach; ?>
+  </div>
+  <button class="btn tours__close" type="button" hidden>Rundgang schließen</button>
+</section>
 <?php endif; ?>
-          </div>
-        </div>
-        <!-- Phone Mockup -->
-        <div class="mockup-phone mockup-device flyin-item flyin-item--right">
-          <div class="mockup-phone-screen">
-<?php if ($mockupPhone !== '' && is_file(__DIR__ . '/' . $mockupPhone)): ?>
-            <img src="<?= htmlspecialchars(visitfy_url($mockupPhone), ENT_QUOTES, 'UTF-8') ?>" alt="Rundgang auf Smartphone" loading="eager" fetchpriority="high" decoding="async">
-<?php else: ?>
-            <div class="mockup-placeholder" aria-label="Smartphone-Vorschau">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 18h.01"/></svg>
-              <span>Phone</span>
-            </div>
+
+<!-- 5 · FOTO ODER RUNDGANG: Ausschnitt wird zum ganzen Raum -->
+<section class="reveal" id="vergleich" aria-labelledby="rev-h">
+  <div class="reveal__stage">
+    <div class="reveal__clip"><?= vf_pic('tour-ZvsmkQVy6qB', [640, 1024, 1440, 2000], ['class' => 'reveal__img', 'alt' => 'Gastraum von Little Jack’s und Flora mit Theke, Tischen und Wandmalerei', 'sizes' => '(max-aspect-ratio: 16/9) 178vh, 100vw', 'w' => 2000, 'h' => 1124, 'lqip' => true]) ?></div>
+    <div class="reveal__frame" aria-hidden="true"></div>
+    <div class="reveal__shade" aria-hidden="true"></div>
+    <p class="reveal__a" aria-hidden="true">Ein Foto zeigt einen Ausschnitt.</p>
+    <h2 class="reveal__b" id="rev-h"><span class="vh">Ein Foto zeigt einen Ausschnitt. </span>Ein Rundgang zeigt alles.</h2>
+  </div>
+</section>
+
+<!-- 6 · SICHTBAR: Website und Google Maps -->
+<section class="where light" id="sichtbar" aria-labelledby="where-h">
+  <h2 class="h2 up" id="where-h">Da, wo Kunden suchen.</h2>
+  <div class="where__scene">
+    <figure class="where__item where__item--web"><div class="dev" data-tilt><?= vf_device('browser',
+      '<div class="scr site"><div class="site__nav"><b>Ihr Unternehmen</b><i></i><i></i><i></i></div><p class="site__h">Schauen Sie sich um.</p>'
+      . '<div class="site__tour">' . vf_pic($heroImg, [640, 1024], ['sizes' => '(max-width: 760px) 90vw, 46vw', 'w' => 1024, 'h' => 576]) . '<span>' . vf_cube() . 'Rundgang starten</span></div>'
+      . '<div class="site__lines"><i></i><i></i><i></i></div></div>', '16 / 10.4', 'graphit', 'ihr-unternehmen.de') ?></div><figcaption class="where__cap">Auf Ihrer Website<span>Eingebunden mit einer Zeile Code</span></figcaption></figure>
+    <figure class="where__item where__item--maps"><div class="dev" data-tilt><?= vf_device('phone',
+      '<div class="scr maps"><svg viewBox="0 0 100 216" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="100" height="216" fill="#e9e6df"/><rect x="54" y="10" width="30" height="22" fill="#cfe1c6"/><path d="M74 118 L106 104 L106 220 L86 220 Z" fill="#c4d9e8"/><path d="M-6 44 L106 74 M-6 128 L106 98 M30 -6 L46 222 M76 -6 L62 222" stroke="#fff" stroke-width="5" fill="none"/><path d="M-6 164 L106 152 M12 -6 L20 222 M-6 92 L40 104" stroke="#fff" stroke-width="2.4" fill="none"/></svg>'
+      . '<i class="maps__pin"></i><div class="maps__sheet"><i class="maps__grab"></i><p class="maps__name">Ihr Unternehmen</p><p class="maps__meta">Restaurant · Geöffnet</p>'
+      . '<div class="maps__photos"><div class="maps__ph">' . vf_pic($heroImg, [640], ['sizes' => '160px', 'w' => 640, 'h' => 360, 'style' => 'object-position:30% 60%']) . '<b>360°</b></div><div class="maps__ph">' . vf_pic($heroImg, [640], ['sizes' => '120px', 'w' => 640, 'h' => 360, 'style' => 'object-position:88% 80%']) . '</div></div>'
+      . '<div class="maps__act"><span>Route</span><span>Anrufen</span><span>Website</span></div></div></div>', '9 / 19.5', 'graphit') ?></div><figcaption class="where__cap">In Google Maps<span>Im Unternehmensprofil</span></figcaption></figure>
+  </div>
+</section>
+
+<!-- 7 · ABLAUF -->
+<section class="steps white" id="ablauf" aria-labelledby="steps-h">
+  <figure class="steps__photo">
+    <?= vf_team_pic($contentConfig, ['sizes' => '(max-width: 860px) 100vw, 50vw']) ?>
+    <figcaption>Kristian Meister, Visitfy</figcaption>
+  </figure>
+  <div class="steps__body">
+    <h2 class="h2 up" id="steps-h">In 5 Tagen online.</h2>
+    <ol class="steps__list up">
+      <li><b>Gespräch</b><span>Wir klären Ziele und Aufnahmetag. Kostenlos.</span></li>
+      <li><b>Aufnahme</b><span>Wir scannen Ihre Räume vor Ort und stören dabei kaum.</span></li>
+      <li><b>Online</b><span>Spätestens 5&nbsp;Tage danach, auf Ihrer Website und bei Google.</span></li>
+    </ol>
+    <a class="btn btn--dark" href="#kontakt">Termin anfragen</a>
+  </div>
+</section>
+
+<!-- 8 · PARTNER -->
+<section class="partner" id="partner" aria-labelledby="partner-h">
+  <div class="up">
+    <h2 class="h2" id="partner-h">Rundgänge verkaufen?<br>Werden Sie Partner.</h2>
+    <p class="partner__sub"><b><?= (int)$net['stats']['partners'] ?> Partner</b> in Deutschland. Freie Regionen vor allem im Süden.</p>
+    <a class="btn" href="<?= vf_e(visitfy_page_url('partner')) ?>">Partner werden</a>
+  </div>
+  <figure class="up">
+    <svg class="map" viewBox="0 0 560 760" role="img" aria-label="Deutschlandkarte mit <?= (int)$net['stats']['partners'] ?> Partnerstandorten von Flensburg bis Stuttgart und freien Regionen im Süden"><?= vf_dots_map($net) ?><text x="239" y="46.6">Flensburg</text></svg>
+    <figcaption class="map__legend"><span>Partner</span><span>frei</span></figcaption>
+  </figure>
+</section>
+
+<?php if ($faqItems): ?>
+<!-- 9 · FAQ -->
+<section class="faq light" id="faq" aria-labelledby="faq-h">
+  <h2 class="h2 up" id="faq-h">Häufige Fragen</h2>
+  <div class="faq__list">
+<?php foreach ($faqItems as $f): ?>
+    <details><summary><?= vf_e((string)($f['question'] ?? '')) ?><i aria-hidden="true"></i></summary><div class="faq__a"><?= (string)($f['answer'] ?? '') ?></div></details>
+<?php endforeach; ?>
+  </div>
+  <?php visitfy_schema_print([visitfy_schema_faq($faqItems, visitfy_page_url('home', true) . '#faq')]); ?>
+</section>
 <?php endif; ?>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
 
+<!-- 10 · KONTAKT -->
+<section class="contact" id="kontakt" aria-labelledby="contact-h">
+  <div class="up">
+    <h2 class="h2" id="contact-h">Bereit für Ihren Rundgang?</h2>
+    <p class="contact__sub">Kostenloses Angebot. Antwort in unter 24&nbsp;Stunden.</p>
+    <p class="contact__direct"><a href="tel:+4915206955260">+49 1520 6955260</a><a href="mailto:info@visitfy.de">info@visitfy.de</a></p>
+  </div>
+  <form class="form up" action="<?= vf_e(visitfy_page_url('kontakt')) ?>" method="post" data-ajax data-ok="Danke! Ihre Anfrage ist da. Wir melden uns in unter 24 Stunden." novalidate>
+    <div class="hp" aria-hidden="true"><label for="hp_website_home">Website</label><input type="text" id="hp_website_home" name="hp_website" tabindex="-1" autocomplete="off"></div>
+    <input type="hidden" name="ft" value="<?= vf_e(visitfy_formguard_token('kontakt')) ?>">
+    <label class="field"><span>Name</span><input name="name" autocomplete="name" maxlength="120" required></label>
+    <label class="field"><span>E-Mail</span><input type="email" name="email" autocomplete="email" maxlength="200" required></label>
+    <label class="field field--wide"><span>Was möchten Sie zeigen? <em>optional</em></span><textarea name="nachricht" rows="2" maxlength="3000"></textarea></label>
+    <label class="check"><input type="checkbox" name="dsgvo" value="1" required><span>Ich habe die <a href="<?= vf_e(visitfy_page_url('datenschutz')) ?>">Datenschutzhinweise</a> gelesen und bin mit der Verarbeitung meiner Angaben zur Bearbeitung der Anfrage einverstanden.</span></label>
+    <?= visitfy_turnstile_widget() ?>
+    <button class="btn" type="submit">Angebot anfragen</button>
+    <p class="form__msg" role="status" hidden></p>
+  </form>
+</section>
 
-  <!-- ══ 3) VORTEILE VERGLEICH ══════════════════════════════ -->
-<?php
-  $vergleichNegItems = visitfy_get($contentConfig, 'vergleich.negative_items', ['Nur begrenzte Perspektive', 'Kein Erkundungserlebnis', 'Weniger vertrauenswürdig', 'Nicht interaktiv']);
-  if (!is_array($vergleichNegItems) || !$vergleichNegItems) $vergleichNegItems = ['Nur begrenzte Perspektive', 'Kein Erkundungserlebnis', 'Weniger vertrauenswürdig', 'Nicht interaktiv'];
-  $vergleichPosItems = visitfy_get($contentConfig, 'vergleich.positive_items', ['Freie Rundumsicht', 'Interaktives Erleben', 'Stärkt Vertrauen', 'Mehr Anfragen']);
-  if (!is_array($vergleichPosItems) || !$vergleichPosItems) $vergleichPosItems = ['Freie Rundumsicht', 'Interaktives Erleben', 'Stärkt Vertrauen', 'Mehr Anfragen'];
-?>
-  <section class="section compare-section" id="vergleich" aria-labelledby="compare-heading">
-    <div class="container">
-      <p class="section-eyebrow fade-up text-center"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'vergleich.eyebrow', 'Der Unterschied'), ENT_QUOTES, 'UTF-8') ?></p>
-      <h2 class="section-title fade-up delay-1 text-center" id="compare-heading"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'vergleich.title', 'Nur Fotos vs. 360° Rundgang'), ENT_QUOTES, 'UTF-8') ?></h2>
-      <p class="section-sub fade-up delay-2 text-center" style="margin-inline:auto">
-        <?= htmlspecialchars((string)visitfy_get($contentConfig, 'vergleich.sub', 'Sehen Sie selbst, wie ein 360° Rundgang Ihre Präsenz verändert.'), ENT_QUOTES, 'UTF-8') ?>
-      </p>
-
-      <div class="compare-grid" data-flyin-group>
-        <!-- Nur Fotos -->
-        <div class="compare-card compare-card--without flyin-item flyin-item--left">
-          <div class="compare-card-header">
-            <span class="compare-badge compare-badge--negative" aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-              <?= htmlspecialchars((string)visitfy_get($contentConfig, 'vergleich.badge_negative', 'Nur Fotos'), ENT_QUOTES, 'UTF-8') ?>
-            </span>
-          </div>
-          <ul class="compare-list compare-list--negative">
-<?php foreach ($vergleichNegItems as $negItem): ?>
-            <li>
-              <span class="compare-check compare-check--muted" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-              </span>
-              <?= htmlspecialchars(trim((string)$negItem), ENT_QUOTES, 'UTF-8') ?>
-            </li>
-<?php endforeach; ?>
-          </ul>
-        </div>
-        <!-- 360° Rundgang -->
-        <div class="compare-card compare-card--with flyin-item flyin-item--right">
-          <div class="compare-card-header">
-            <span class="compare-badge compare-badge--positive" aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-              <?= htmlspecialchars((string)visitfy_get($contentConfig, 'vergleich.badge_positive', '360° Rundgang'), ENT_QUOTES, 'UTF-8') ?>
-            </span>
-          </div>
-          <ul class="compare-list compare-list--positive">
-<?php foreach ($vergleichPosItems as $posItem): ?>
-            <li>
-              <span class="compare-check compare-check--green" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-              </span>
-              <?= htmlspecialchars(trim((string)$posItem), ENT_QUOTES, 'UTF-8') ?>
-            </li>
-<?php endforeach; ?>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-
-  <!-- ══ 4) WARUM 360° ══════════════════════════════════════ -->
-<?php
-  $w360Cards = visitfy_get($contentConfig, 'warum360.cards', []);
-  if (!is_array($w360Cards) || !$w360Cards) {
-    $w360Cards = [
-      ['title' => 'Mehr Anfragen. Sofort.',                'text' => 'Gäste, die Ihre Location schon kennen, entscheiden schneller. Bis zu 40 % längere Verweildauer auf Ihrer Website — und spürbar höhere Anfragequote.'],
-      ['title' => 'Vertrauen, bevor der Anruf kommt.',     'text' => 'Wer die Atmosphäre virtuell erlebt hat, kommt nicht zum Vergleichen — sondern zur Buchung.'],
-      ['title' => 'Auf jeder Suche sichtbar.',             'text' => 'Direkt eingebunden in Google Business und Maps. Ihr Rundgang erscheint dort, wo Kunden entscheiden.'],
-      ['title' => 'In max. 5 Tagen online.',               'text' => 'Briefing, Aufnahme, Integration. Sie liefern den Schlüssel — wir den fertigen iFrame-Code.'],
-    ];
-  }
-?>
-  <section class="section value-section" aria-labelledby="value-heading">
-    <div class="container">
-      <p class="section-eyebrow fade-up"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'warum360.eyebrow', 'Warum 360°'), ENT_QUOTES, 'UTF-8') ?></p>
-      <h2 class="section-title fade-up delay-1" id="value-heading">
-        <?= nl2br(htmlspecialchars((string)visitfy_get($contentConfig, 'warum360.title', 'Es verändert, wie Kunden entscheiden.'), ENT_QUOTES, 'UTF-8')) ?>
-      </h2>
-      <p class="section-sub fade-up delay-2">
-        <?= htmlspecialchars((string)visitfy_get($contentConfig, 'warum360.sub', 'Ein 360°-Rundgang ist mehr als Marketing. Er ist die ehrlichste Antwort auf die Frage, die ohnehin im Raum steht.'), ENT_QUOTES, 'UTF-8') ?>
-      </p>
-
-      <div class="value-grid">
-<?php foreach (array_slice(array_values($w360Cards), 0, 4) as $wi => $wCard):
-  $revealDelay = $wi * 0.18;
-  $num = sprintf('%02d', $wi + 1);
-?>
-        <article class="value-panel fade-up" style="--reveal-delay: <?= $revealDelay ?>s">
-          <span class="value-panel-num" aria-hidden="true"><?= $num ?></span>
-          <h3 class="value-panel-title"><?= htmlspecialchars((string)($wCard['title'] ?? ''), ENT_QUOTES, 'UTF-8') ?></h3>
-          <p class="value-panel-text"><?= htmlspecialchars((string)($wCard['text'] ?? ''), ENT_QUOTES, 'UTF-8') ?></p>
-        </article>
-<?php endforeach; ?>
-      </div>
-    </div>
-  </section>
-
-
-  <!-- ══ 5) LIVE DEMOS ══════════════════════════════════════ -->
-  <section class="section scroll-stack-section" id="tours" aria-labelledby="tours-heading">
-    <div class="container">
-      <div class="scroll-stack-intro">
-        <p class="section-eyebrow fade-up"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'tours_text.eyebrow', 'Live-Demos'), ENT_QUOTES, 'UTF-8') ?></p>
-        <h2 class="section-title fade-up delay-1" id="tours-heading"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'tours_text.title', 'Beispiel-Rundgänge'), ENT_QUOTES, 'UTF-8') ?></h2>
-        <p class="section-sub fade-up delay-2" style="margin:0 auto">
-          <?= htmlspecialchars((string)visitfy_get($contentConfig, 'tours_text.sub', 'Erlebe unsere Arbeit direkt – immersiv, interaktiv und hochauflösend. Scrolle durch die Rundgänge.'), ENT_QUOTES, 'UTF-8') ?>
-        </p>
-      </div>
-    </div>
-
-    <div class="stack-wrapper">
-      <div class="stack-cards" aria-label="Rundgang-Beispiele">
-<?php foreach ($tours as $i => $tour):
-  $title  = htmlspecialchars($tour['title']       ?? 'Rundgang', ENT_QUOTES, 'UTF-8');
-  $tag    = htmlspecialchars($tour['tag']         ?? '',         ENT_QUOTES, 'UTF-8');
-  $desc   = htmlspecialchars($tour['description'] ?? '',         ENT_QUOTES, 'UTF-8');
-  $url    = $tour['matterportUrl'] ?? '';
-  $safeUrl = '';
-  if (preg_match('#^https://my\.matterport\.com/show/\?m=[a-zA-Z0-9]+$#', $url)) {
-      $safeUrl = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
-  }
-  $num = $i + 1;
-?>
-        <div class="stack-item">
-          <article class="stack-card" aria-label="<?= $title ?>">
-            <div class="stack-card-header">
-              <div>
-                <p style="font-size:0.72rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.3rem">Rundgang <?= sprintf('%02d', $num) ?></p>
-                <h3 class="stack-card-title"><?= $title ?></h3>
-              </div>
-<?php if ($tag): ?>
-              <span class="stack-card-tag"><?= $tag ?></span>
-<?php endif; ?>
-            </div>
-<?php if ($desc): ?>
-            <p class="stack-card-desc"><?= $desc ?></p>
-<?php endif; ?>
-            <div class="iframe-wrap">
-<?php if ($safeUrl): ?>
-              <iframe
-                src="<?= $safeUrl ?>"
-                title="360° Rundgang – <?= $title ?>"
-                allow="fullscreen; xr-spatial-tracking;"
-                allowfullscreen
-                referrerpolicy="strict-origin-when-cross-origin"
-                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation"
-                loading="eager"
-              ></iframe>
-              <button class="tour-fullscreen-btn" data-tour-url="<?= $safeUrl ?>" data-tour-title="<?= $title ?>" aria-label="Rundgang im Vollbild öffnen">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
-                Vollbild
-              </button>
-<?php else: ?>
-              <div class="iframe-placeholder" aria-label="Kein Rundgang verfügbar"></div>
-<?php endif; ?>
-            </div>
-          </article>
-        </div>
-<?php endforeach; ?>
-      </div>
-    </div>
-  </section>
-
-
-  <!-- ══ 6) MESSBARE ERGEBNISSE (KPI) ══════════════════════ -->
-  <section class="section kpi-section" id="kpi" aria-labelledby="kpi-heading">
-    <div class="container">
-      <p class="section-eyebrow fade-up"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kpi.eyebrow', 'Messbare Ergebnisse'), ENT_QUOTES, 'UTF-8') ?></p>
-      <h2 class="section-title fade-up delay-1" id="kpi-heading"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kpi.title', 'Zahlen, die überzeugen'), ENT_QUOTES, 'UTF-8') ?></h2>
-
-      <div class="kpi-grid">
-<?php foreach ($kpiItems as $i => $kpi):
-  $delayClass = 'delay-' . (($i % 4) + 1);
-  /* {rundgaenge} kommt live aus dem CRM (partials/crm.php); ohne Wert wird die Kachel ausgeblendet */
-  $target = visitfy_fill((string)($kpi['target'] ?? '0'), false);
-  if (trim($target) === '') continue;
-  $prefix = (string)($kpi['prefix'] ?? '');
-  $suffix = (string)($kpi['suffix'] ?? '');
-  /* Wort-Einheiten („Tage“) mit geschütztem Leerzeichen absetzen, Zeichen wie % und + direkt anhängen */
-  if (preg_match('/^\p{L}/u', $suffix)) $suffix = "\u{00A0}" . $suffix;
-  $label = visitfy_fill((string)($kpi['label'] ?? ''));
-  $display = $prefix . (ctype_digit($target) ? number_format((int)$target, 0, ',', '.') : $target) . $suffix;
-?>
-        <div class="kpi-card glass fade-up <?= htmlspecialchars($delayClass, ENT_QUOTES, 'UTF-8') ?>">
-          <div class="kpi-number" data-countup data-target="<?= htmlspecialchars($target, ENT_QUOTES, 'UTF-8') ?>" data-prefix="<?= htmlspecialchars($prefix, ENT_QUOTES, 'UTF-8') ?>" data-suffix="<?= htmlspecialchars($suffix, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($display, ENT_QUOTES, 'UTF-8') ?></div>
-          <div class="kpi-label"><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></div>
-        </div>
-<?php endforeach; ?>
-      </div>
-    </div>
-  </section>
-
-
-  <!-- ══ 7) MINI CASE STUDIES ═══════════════════════════════ -->
-<?php
-  $caseStudyItems = visitfy_get($contentConfig, 'cases.items', []);
-  if (!is_array($caseStudyItems) || !$caseStudyItems) {
-    $caseStudyItems = [
-      ['tag' => 'Gastronomie', 'title' => 'Flora Kaffee &amp; Eisbar', 'desc' => 'Zwei Standorte, zwei Rundgänge – und eine messbar gesunkene Hemmschwelle für neue Gäste.', 'stat1_value' => '+35%', 'stat1_label' => 'Neue Google-Aufrufe', 'stat2_value' => '2×', 'stat2_label' => 'Standorte digitalisiert'],
-      ['tag' => 'Möbelhaus', 'title' => 'Danbo Flensburg', 'desc' => 'Kunden erleben das gesamte Sortiment virtuell – und kommen gezielter in den Showroom.', 'stat1_value' => '+50%', 'stat1_label' => 'Längere Verweildauer', 'stat2_value' => '↑', 'stat2_label' => 'Qualifizierte Anfragen'],
-      ['tag' => 'Hotel &amp; Lounge', 'title' => 'Buddha Lounge', 'desc' => 'Ein 360° Rundgang im Sterne-Hotel: Gäste reservieren gezielter, weil sie die Atmosphäre bereits kennen.', 'stat1_value' => '+28%', 'stat1_label' => 'Mehr Online-Reservierungen', 'stat2_value' => '24/7', 'stat2_label' => 'Virtuell erlebbar'],
-    ];
-  }
-?>
-  <section class="section" id="case-studies" aria-labelledby="cases-heading">
-    <div class="container">
-      <p class="section-eyebrow fade-up text-center"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'cases.eyebrow', 'Erfolgsgeschichten'), ENT_QUOTES, 'UTF-8') ?></p>
-      <h2 class="section-title fade-up delay-1 text-center" id="cases-heading"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'cases.title', 'Mini Case Studies'), ENT_QUOTES, 'UTF-8') ?></h2>
-      <p class="section-sub fade-up delay-2 text-center" style="margin-inline:auto">
-        <?= htmlspecialchars((string)visitfy_get($contentConfig, 'cases.sub', 'Echte Ergebnisse unserer Kunden – in Zahlen und Fakten.'), ENT_QUOTES, 'UTF-8') ?>
-      </p>
-
-      <div class="cases-grid" data-flyin-group>
-<?php foreach ($caseStudyItems as $ci => $cItem):
-  $flyInClass = ['flyin-item--left', 'flyin-item--bottom', 'flyin-item--right'][$ci % 3];
-?>
-        <article class="case-card glass flyin-item <?= $flyInClass ?>">
-          <div class="case-card-tag"><?= htmlspecialchars((string)($cItem['tag'] ?? ''), ENT_QUOTES, 'UTF-8') ?></div>
-          <h3 class="case-card-title"><?= htmlspecialchars((string)($cItem['title'] ?? ''), ENT_QUOTES, 'UTF-8') ?></h3>
-          <p class="case-card-desc"><?= htmlspecialchars((string)($cItem['desc'] ?? ''), ENT_QUOTES, 'UTF-8') ?></p>
-          <div class="case-card-results">
-            <div class="case-stat">
-              <span class="case-stat-value"><?= htmlspecialchars((string)($cItem['stat1_value'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
-              <span class="case-stat-label"><?= htmlspecialchars((string)($cItem['stat1_label'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
-            </div>
-            <div class="case-stat">
-              <span class="case-stat-value"><?= htmlspecialchars((string)($cItem['stat2_value'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
-              <span class="case-stat-label"><?= htmlspecialchars((string)($cItem['stat2_label'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
-            </div>
-          </div>
-        </article>
-<?php endforeach; ?>
-      </div>
-    </div>
-  </section>
-
-
-  <!-- ══ 8) KUNDENSTIMMEN ═══════════════════════════════════ -->
-<?php
-  $testimonialItems = visitfy_get($contentConfig, 'testimonials.items', []);
-  if (!is_array($testimonialItems) || !$testimonialItems) {
-    $testimonialItems = [
-      ['text' => 'Die Rundgänge haben unsere Hemmschwelle komplett gesenkt. Viele Gäste trauen sich jetzt erst rein, weil sie den Ort vorher online schon besucht haben.', 'author' => 'Flora Kaffee & Eisbar', 'company' => '2 Rundgänge – 2 Standorte'],
-      ['text' => 'Der Rundgang überzeugt neue Kunden schnell von unserem Inventar. Das hat unseren Online-Vertrieb spürbar unterstützt.', 'author' => 'Danbo Flensburg', 'company' => 'Digitale Möbelpräsentation'],
-      ['text' => 'Der perfekte erste Eindruck für unseren Gastbereich! Gäste reservieren jetzt gezielter, weil sie unsere Atmosphäre bereits kennen.', 'author' => 'Buddha Lounge', 'company' => '360° Präsentation im Sterne-Hotel'],
-    ];
-  }
-?>
-  <section class="section" aria-labelledby="testimonials-heading" style="background:var(--surface)">
-    <div class="container">
-      <p class="section-eyebrow fade-up"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'testimonials.eyebrow', 'Kundenstimmen'), ENT_QUOTES, 'UTF-8') ?></p>
-      <h2 class="section-title fade-up delay-1" id="testimonials-heading"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'testimonials.title', 'Das sagen unsere Kunden'), ENT_QUOTES, 'UTF-8') ?></h2>
-
-      <div class="testimonials-grid">
-<?php foreach ($testimonialItems as $ti => $tItem):
-  $delayT = 'delay-' . (($ti % 3) + 1);
-?>
-        <article class="testimonial-card glass fade-up <?= $delayT ?>">
-          <div class="stars" aria-label="5 von 5 Sternen">
-            <?php for ($s = 0; $s < 5; $s++): ?>
-            <svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg>
-            <?php endfor; ?>
-          </div>
-          <p class="testimonial-text"><?= htmlspecialchars((string)($tItem['text'] ?? ''), ENT_QUOTES, 'UTF-8') ?></p>
-          <p class="testimonial-author"><?= htmlspecialchars((string)($tItem['author'] ?? ''), ENT_QUOTES, 'UTF-8') ?></p>
-          <p class="testimonial-company"><?= htmlspecialchars((string)($tItem['company'] ?? ''), ENT_QUOTES, 'UTF-8') ?></p>
-        </article>
-<?php endforeach; ?>
-      </div>
-    </div>
-  </section>
-
-
-  <!-- ══ LOGO MARQUEE ═══════════════════════════════════════ -->
-  <section class="marquee-section" aria-label="Unsere Kunden">
-    <p class="marquee-label"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'marquee.label', 'Vertrauen von führenden Unternehmen'), ENT_QUOTES, 'UTF-8') ?></p>
-    <div class="marquee-track-wrap">
-      <div class="marquee-track" aria-hidden="true">
-<?php if ($marqueeLogoFiles): ?>
-<?php foreach ($marqueeLogoFiles as $logoPath):
-  $fileName = basename($logoPath);
-  $baseName = pathinfo($fileName, PATHINFO_FILENAME);
-  $prettyName = preg_replace('/[-_]+/', ' ', $baseName);
-  $prettyName = preg_replace('/\s+/', ' ', (string)$prettyName);
-  $prettyName = trim((string)$prettyName);
-  $altText = $prettyName !== '' ? $prettyName : 'Kundenlogo';
-  // Cache-Buster via filemtime: umgeht den langen Cloudflare-Cache (max-age 180d)
-  // bei Logo-Updates, ohne manuellen CF-Purge.
-  $logoVer = @filemtime($logoPath) ?: 1;
-  $logoSrc = visitfy_url('assets/img/client-logos/' . rawurlencode($fileName)) . '?v=' . $logoVer;
-?>
-        <span class="marquee-logo" title="<?= htmlspecialchars($altText, ENT_QUOTES, 'UTF-8') ?>">
-          <img src="<?= htmlspecialchars($logoSrc, ENT_QUOTES, 'UTF-8') ?>"
-               alt="<?= htmlspecialchars($altText, ENT_QUOTES, 'UTF-8') ?>"
-               loading="lazy"
-               decoding="async">
-        </span>
-<?php endforeach; ?>
-<?php else: ?>
-        <span class="marquee-logo marquee-logo--empty">Keine Kundenlogos im Ordner assets/img/client-logos</span>
-<?php endif; ?>
-      </div>
-    </div>
-  </section>
-
-
-  <!-- ══ 9) ABLAUF ══════════════════════════════════════════ -->
-<?php
-  $ablaufSteps = visitfy_get($contentConfig, 'ablauf.items', []);
-  if (!is_array($ablaufSteps) || !$ablaufSteps) {
-    $ablaufSteps = [
-      ['emoji' => '🎯', 'title' => 'Strategisches Briefing & Planung', 'text' => 'In einem persönlichen Gespräch definieren wir gemeinsam Ihre Ziele, den gewünschten Stil und den optimalen Aufnahmetag. Wir beraten Sie, welche Bereiche Ihrer Location besonders wirkungsvoll in Szene gesetzt werden. Kostenlos und unverbindlich.'],
-      ['emoji' => '📸', 'title' => 'Professionelle 360° Aufnahme vor Ort', 'text' => 'Unser Team kommt zu Ihnen und digitalisiert Ihre Location mit modernster Scan-Technologie. Sorgfältige Nachbearbeitung garantiert gestochen scharfe, stimmungsvolle Bilder, die Ihre Räume in bestem Licht zeigen.'],
-      ['emoji' => '🚀', 'title' => 'Integration & Live-Schaltung', 'text' => 'Sie erhalten Ihren fertigen iFrame-Code zur Einbindung auf Ihrer Website und in Google Business. Wir begleiten Sie beim Launch und stehen für Fragen bereit – bis Ihr Rundgang reibungslos live ist.'],
-    ];
-  }
-?>
-  <section class="section" id="prozess" aria-labelledby="process-heading">
-    <div class="container">
-      <p class="section-eyebrow fade-up"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'ablauf.eyebrow', 'Ablauf'), ENT_QUOTES, 'UTF-8') ?></p>
-      <h2 class="section-title fade-up delay-1" id="process-heading">
-        <?= nl2br(htmlspecialchars((string)visitfy_get($contentConfig, 'ablauf.title', "So entsteht Ihr professioneller\n360° Rundgang"), ENT_QUOTES, 'UTF-8')) ?>
-      </h2>
-
-      <div class="process-steps" data-flyin-group>
-<?php foreach ($ablaufSteps as $ai => $aStep):
-  $flyInClass = ['flyin-item--left', 'flyin-item--bottom', 'flyin-item--right'][$ai % 3];
-  $stepNum = sprintf('%02d', $ai + 1);
-?>
-        <div class="process-card glass flyin-item <?= $flyInClass ?>">
-          <p class="process-num">SCHRITT <?= $stepNum ?></p>
-          <div class="process-icon" aria-hidden="true"><?= htmlspecialchars((string)($aStep['emoji'] ?? ''), ENT_QUOTES, 'UTF-8') ?></div>
-          <h3><?= htmlspecialchars((string)($aStep['title'] ?? ''), ENT_QUOTES, 'UTF-8') ?></h3>
-          <p><?= htmlspecialchars((string)($aStep['text'] ?? ''), ENT_QUOTES, 'UTF-8') ?></p>
-        </div>
-<?php endforeach; ?>
-      </div>
-    </div>
-  </section>
-
-
-  <!-- ══ 10) KONTAKTFORMULAR ════════════════════════════════ -->
-  <section class="section" id="kontakt" aria-labelledby="kontakt-heading" style="background:var(--surface)">
-    <div class="container">
-      <p class="section-eyebrow fade-up text-center"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.eyebrow', 'Kontakt'), ENT_QUOTES, 'UTF-8') ?></p>
-      <h2 class="section-title fade-up delay-1 text-center" id="kontakt-heading"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.title', 'Jetzt unverbindlich anfragen'), ENT_QUOTES, 'UTF-8') ?></h2>
-      <p class="section-sub fade-up delay-2 text-center" style="margin-inline:auto">
-        <?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.sub', 'Wir erstellen Ihnen ein klares Angebot mit Zeitplan und transparenten Kosten – kostenlos und persönlich.'), ENT_QUOTES, 'UTF-8') ?>
-      </p>
-
-      <div class="contact-grid fade-up delay-3">
-        <!-- Contact info -->
-        <div class="contact-info">
-          <h3><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.sidebar_heading', 'So erreichen Sie uns'), ENT_QUOTES, 'UTF-8') ?></h3>
-          <p><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.sidebar_text', 'Nutzen Sie das Formular für eine schnelle Anfrage – oder schreiben Sie uns direkt per E-Mail.'), ENT_QUOTES, 'UTF-8') ?></p>
-          <p style="margin-top:1.5rem">
-            <a href="mailto:<?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.email', 'info@visitfy.de'), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.email', 'info@visitfy.de'), ENT_QUOTES, 'UTF-8') ?></a>
-          </p>
-          <div style="margin-top:2.5rem">
-            <p style="font-size:0.78rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.75rem"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.response_label', 'Antwortzeit'), ENT_QUOTES, 'UTF-8') ?></p>
-            <p><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.response_text', 'In der Regel innerhalb von 24 Stunden an Werktagen.'), ENT_QUOTES, 'UTF-8') ?></p>
-          </div>
-          <div style="margin-top:2rem">
-            <p style="font-size:0.78rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.75rem"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.location_label', 'Standort'), ENT_QUOTES, 'UTF-8') ?></p>
-            <p><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.location_text', 'Flensburg, Deutschland'), ENT_QUOTES, 'UTF-8') ?></p>
-          </div>
-        </div>
-
-        <!-- Form -->
-        <div class="contact-form-box">
-          <form method="post" action="<?= htmlspecialchars(visitfy_url('pages/kontakt.php'), ENT_QUOTES, 'UTF-8') ?>" novalidate>
-            <!-- Honeypot -->
-            <div class="form-honeypot" aria-hidden="true">
-              <label for="hp_website_home">Website</label>
-              <input type="text" id="hp_website_home" name="hp_website" tabindex="-1" autocomplete="off">
-            </div>
-
-            <div class="form-row">
-              <div class="form-group">
-                <label for="h_name">Name *</label>
-                <input type="text" id="h_name" name="name" required autocomplete="name" placeholder="Max Mustermann">
-              </div>
-              <div class="form-group">
-                <label for="h_firma">Firma</label>
-                <input type="text" id="h_firma" name="firma" autocomplete="organization" placeholder="Muster GmbH">
-              </div>
-            </div>
-
-            <div class="form-row">
-              <div class="form-group">
-                <label for="h_email">E-Mail *</label>
-                <input type="email" id="h_email" name="email" required autocomplete="email" placeholder="name@firma.de">
-              </div>
-              <div class="form-group">
-                <label for="h_telefon">Telefon (optional)</label>
-                <input type="tel" id="h_telefon" name="telefon" autocomplete="tel" placeholder="+49 …">
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="h_branche">Branche</label>
-              <select id="h_branche" name="branche">
-                <option value="">Bitte wählen…</option>
-                <option value="gastronomie">Gastronomie (Restaurant, Café, Bar)</option>
-                <option value="hotel">Hotel &amp; Wellness</option>
-                <option value="immobilien">Immobilien</option>
-                <option value="einzelhandel">Einzelhandel &amp; Showroom</option>
-                <option value="praxis">Praxis &amp; Medizin</option>
-                <option value="fitness">Fitness &amp; Sport</option>
-                <option value="sonstiges">Sonstiges</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="h_nachricht">Ihre Anfrage *</label>
-              <textarea id="h_nachricht" name="nachricht" required rows="4"
-                        placeholder="Was möchten Sie digitalisieren? Kurz reicht – wir melden uns persönlich."></textarea>
-            </div>
-
-            <div class="form-check">
-              <input type="checkbox" id="h_dsgvo" name="dsgvo" required>
-              <label for="h_dsgvo">
-                Ich habe die <a href="<?= htmlspecialchars(visitfy_url('pages/datenschutz.php'), ENT_QUOTES, 'UTF-8') ?>">Datenschutzerklärung</a> gelesen und bin mit der
-                Verarbeitung meiner Daten einverstanden. *
-              </label>
-            </div>
-
-            <?= visitfy_turnstile_widget() ?>
-            <button type="submit" class="btn btn-primary" style="width:100%">Kostenloses Angebot anfragen</button>
-            <p class="form-reassurance">Kostenlos &amp; unverbindlich · Persönliche Rückmeldung in unter 24h</p>
-          </form>
-        </div>
-      </div>
-    </div>
-  </section>
-
-
-  <!-- ══ 11) FAQ ════════════════════════════════════════════ -->
-<?php
-  $faqItems = visitfy_get($contentConfig, 'faq.items', []);
-  if (!is_array($faqItems) || !$faqItems) {
-    $faqItems = [
-      ['question' => 'Was ist ein 360° Rundgang?', 'answer' => '<p>Ein 360° Rundgang ist eine interaktive, virtuelle Begehung Ihrer Räume. Mit modernster Kameratechnik werden alle Bereiche Ihrer Location fotorealistisch erfasst und zu einem nahtlosen, immersiven Erlebnis zusammengesetzt.</p>'],
-      ['question' => 'Welche Vorteile bietet ein 360° Rundgang?', 'answer' => '<p>Ein 360° Rundgang bietet Ihrem Unternehmen messbare Mehrwerte:</p><ul><li>Stärkeres Vertrauen bei potenziellen Kunden noch vor dem ersten Besuch</li><li>Höhere Sichtbarkeit auf Google Maps und in der organischen Suche</li><li>Mehr qualifizierte Anfragen durch Interessenten, die bereits überzeugt sind</li><li>24/7 verfügbares, interaktives Schaufenster für Ihre Location</li></ul>'],
-      ['question' => 'Für welche Branchen eignet sich ein 360° Rundgang?', 'answer' => '<p>Grundsätzlich für jede Location, die Kunden physisch besuchen oder vorab erleben sollen: Gastronomie, Hotels, Immobilien, Einzelhandel, Praxen, Fitnessstudios und mehr.</p>'],
-      ['question' => 'Was kostet ein 360° Rundgang?', 'answer' => '<p>Die Kosten richten sich nach Größe und Raumanzahl Ihrer Location. Für ein transparentes, individuelles Angebot beraten wir Sie gerne persönlich und unverbindlich.</p>'],
-      ['question' => 'Wie lange dauert die Erstellung?', 'answer' => '<p>Nach Briefing und Aufnahme vor Ort ist Ihr Rundgang spätestens 5 Tage später online. Für größere Locations kalkulieren wir gemeinsam den Zeitplan.</p>'],
-      ['question' => 'Wo kann ich den Rundgang einbinden?', 'answer' => '<p>Überall dort, wo Ihre Kunden sind:</p><ul><li>Auf Ihrer eigenen Website (per iFrame, ein Klick)</li><li>Direkt in Ihrem Google Business Profil</li><li>In Buchungsportalen und auf Social Media</li></ul>'],
-    ];
-  }
-?>
-  <section class="section" id="faq" aria-labelledby="faq-heading">
-    <div class="container">
-      <p class="section-eyebrow fade-up text-center"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'faq.eyebrow', 'Antworten'), ENT_QUOTES, 'UTF-8') ?></p>
-      <h2 class="section-title fade-up delay-1 text-center" id="faq-heading"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'faq.title', 'Häufige Fragen'), ENT_QUOTES, 'UTF-8') ?></h2>
-      <p class="section-sub fade-up delay-2 text-center" style="margin-inline:auto">
-        <?= htmlspecialchars((string)visitfy_get($contentConfig, 'faq.sub', 'Alles Wichtige zu 360° Rundgängen, Ablauf, Kosten und Branchen auf einen Blick.'), ENT_QUOTES, 'UTF-8') ?>
-      </p>
-
-      <div class="faq-list fade-up delay-3" style="margin-inline:auto">
-<?php foreach ($faqItems as $fItem): ?>
-        <div class="faq-item">
-          <button class="faq-question" aria-expanded="false">
-            <?= htmlspecialchars((string)($fItem['question'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
-            <span class="faq-arrow" aria-hidden="true">▼</span>
-          </button>
-          <div class="faq-answer" role="region">
-            <div class="faq-answer-inner">
-              <?= (string)($fItem['answer'] ?? '') ?>
-            </div>
-          </div>
-        </div>
-<?php endforeach; ?>
-      </div>
-
-      <?php visitfy_schema_print([visitfy_schema_faq($faqItems, visitfy_page_url('home', true) . '#faq')]); ?>
-
-      <div class="text-center" style="margin-top:3rem">
-        <a href="<?= htmlspecialchars(visitfy_url('pages/faq.php'), ENT_QUOTES, 'UTF-8') ?>" class="btn btn-secondary"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'faq.button_text', 'Alle Fragen ansehen'), ENT_QUOTES, 'UTF-8') ?></a>
-      </div>
-    </div>
-  </section>
-
-</div><!-- /#main-content -->
+</main>
 
 <?php require __DIR__ . '/partials/footer.php'; ?>

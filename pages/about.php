@@ -1,9 +1,10 @@
 <?php
 /**
  * Visitfy3 – pages/about.php
- * About Us page with JSON-driven content.
+ * Über uns (Design 2026): Person, Zahlen, was uns auszeichnet. Texte aus dem Admin (about.*, team.*).
  */
 require __DIR__ . '/../partials/cms.php';
+require_once __DIR__ . '/../partials/ui.php';
 $root = visitfy_site_root();
 $canonicalPath = visitfy_page_url('about');
 
@@ -41,106 +42,68 @@ if (!is_array($aboutFeatures)) $aboutFeatures = [];
 $aboutPerfection = visitfy_get($contentConfig, 'about.perfection_points', []);
 if (!is_array($aboutPerfection)) $aboutPerfection = [];
 
+/* Zahlen: umgesetzte Rundgänge (Admin › KPI), Partner (Netzwerk), Lieferzeit */
+$aboutTours = '';
+if ($tc = vf_tours_count($contentConfig)) {
+    $aboutTours = number_format($tc[0], 0, ',', '.') . ($tc[1] ? '+' : '');
+}
+$aboutFacts = array_values(array_filter([
+    $aboutTours !== '' ? [$aboutTours, 'umgesetzte Rundgänge'] : null,
+    $aboutPartners > 0 ? [(string)$aboutPartners, 'Partner in Deutschland'] : null,
+    ['5 Tage', 'maximal, bis Ihr Rundgang online ist'],
+]));
+/* „Titel – Erklärung“ aus dem Admin in zwei Teile zerlegen */
+$aboutTraits = [];
+foreach ($aboutFeatures as $f) {
+    $parts = preg_split('/\s+[–—-]\s+/u', trim((string)$f), 2);
+    if ($parts[0] !== '') $aboutTraits[] = [$parts[0], $parts[1] ?? ''];
+}
+$navCurrent = 'about';
+
 require __DIR__ . '/../partials/head.php';
 require __DIR__ . '/../partials/header.php';
 ?>
-
-<?php
-/* Perfection box SVG icons – mapped by index */
-$perfectionIcons = [
-  '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>', /* Expertise */
-  '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2z"/></svg>', /* Qualität */
-  '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>', /* Beratung */
-  '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>', /* Schnell */
-];
-
-/* Team photo */
-$kristianPhoto = (string)visitfy_get($contentConfig, 'team.kristian_photo', '');
-?>
-
 <main id="main-content">
 
-  <section class="hero page-hero about-page-hero" aria-labelledby="about-hero-heading">
-    <canvas id="hero-canvas" aria-hidden="true"></canvas>
-    <div class="hero-overlay" aria-hidden="true"></div>
-    <div class="container hero-content">
-      <div class="hero-panel about-hero-panel fade-up">
-        <p class="hero-eyebrow"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'about.eyebrow', 'ÜBER UNS'), ENT_QUOTES, 'UTF-8') ?></p>
-        <h1 id="about-hero-heading"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'about.title', 'Über Visitfy'), ENT_QUOTES, 'UTF-8') ?></h1>
-        <div class="about-hero-copy">
-          <!-- Bewusst nur EIN kurzer Lead-Satz (= "Absatz 1" im Admin).
-               Die ausführlichen Texte stehen in den Sections darunter. -->
-          <p class="fade-up delay-1"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'about.paragraph_1', 'Wir machen Ihre Location digital erlebbar – mit 360° Rundgängen, die Vertrauen schaffen.'), ENT_QUOTES, 'UTF-8') ?></p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="about-perfection-heading">
-    <div class="container">
-      <p class="section-eyebrow fade-up"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'about.perfection_title', 'Perfektion in jedem Detail'), ENT_QUOTES, 'UTF-8') ?></p>
-      <h2 class="section-title fade-up delay-1" id="about-perfection-heading"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'about.perfection_title', 'Perfektion in jedem Detail'), ENT_QUOTES, 'UTF-8') ?></h2>
-
-      <div class="perfection-grid">
-<?php foreach ($aboutPerfection as $i => $item): ?>
-        <div class="perfection-box glass fade-up delay-<?= ($i % 4) + 1 ?>">
-          <div class="perfection-icon" aria-hidden="true">
-            <?= $perfectionIcons[$i] ?? $perfectionIcons[0] ?>
-          </div>
-          <p class="perfection-text"><?= htmlspecialchars((string)$item, ENT_QUOTES, 'UTF-8') ?></p>
-        </div>
-<?php endforeach; ?>
-      </div>
-
-      <div class="glass about-panel fade-up delay-2">
-        <p class="about-panel-badge">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-          <?= htmlspecialchars((string)visitfy_get($contentConfig, 'about.panel_badge', 'Erleben statt nur sehen'), ENT_QUOTES, 'UTF-8') ?>
-        </p>
-        <h3 class="about-difference-title">
-<?php foreach (visitfy_split_lines((string)visitfy_get($contentConfig, 'about.difference_title', 'Der Visitfy-Unterschied:\nErleben statt nur sehen.')) as $line): ?>
-          <?= htmlspecialchars($line, ENT_QUOTES, 'UTF-8') ?><br>
-<?php endforeach; ?>
-        </h3>
-
-        <div class="about-features">
-          <h3><?= htmlspecialchars((string)visitfy_get($contentConfig, 'about.features_title', 'Was uns auszeichnet'), ENT_QUOTES, 'UTF-8') ?></h3>
-          <ul>
-<?php foreach ($aboutFeatures as $item): ?>
-            <li class="about-icon-item">
-              <span class="about-item-icon" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
-              <?= htmlspecialchars((string)$item, ENT_QUOTES, 'UTF-8') ?>
-            </li>
-<?php endforeach; ?>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="about-team-heading">
-    <div class="container">
-      <p class="section-eyebrow fade-up"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'team.eyebrow', 'TEAM'), ENT_QUOTES, 'UTF-8') ?></p>
-      <h2 class="section-title fade-up delay-1" id="about-team-heading"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'team.title', 'Menschen hinter Visitfy'), ENT_QUOTES, 'UTF-8') ?></h2>
-
-      <div class="about-team-grid">
-        <article class="about-team-card glass fade-up delay-1">
-<?php if ($kristianPhoto): ?>
-          <div class="about-team-photo">
-            <img src="<?= htmlspecialchars($root . $kristianPhoto, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars((string)visitfy_get($contentConfig, 'team.kristian_name', 'Kristian Meister'), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
-          </div>
-<?php else: ?>
-          <div class="about-team-avatar" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          </div>
+<section class="about-hero" aria-labelledby="about-h">
+  <div class="about-hero__copy">
+    <p class="phead__k"><?= vf_e((string)visitfy_get($contentConfig, 'about.eyebrow', 'Über uns')) ?></p>
+    <h1 id="about-h"><?= vf_e((string)visitfy_get($contentConfig, 'about.title', 'Über Visitfy')) ?></h1>
+    <p class="about-hero__lead"><?= vf_e((string)visitfy_get($contentConfig, 'about.paragraph_1', 'Wir machen Ihre Location digital erlebbar.')) ?></p>
+    <div class="about-hero__who">
+      <b><?= vf_e((string)visitfy_get($contentConfig, 'team.kristian_name', 'Kristian Meister')) ?></b>
+      <span><?= vf_e((string)visitfy_get($contentConfig, 'team.kristian_role', 'Geschäftsführer')) ?></span>
+<?php $who = trim((string)visitfy_get($contentConfig, 'team.kristian_text', '')); if ($who !== ''): ?>
+      <p><?= vf_e($who) ?></p>
 <?php endif; ?>
-          <p class="about-team-role"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'team.kristian_role', 'Geschäftsführer'), ENT_QUOTES, 'UTF-8') ?></p>
-          <h3><?= htmlspecialchars((string)visitfy_get($contentConfig, 'team.kristian_name', 'Kristian Meister'), ENT_QUOTES, 'UTF-8') ?></h3>
-          <p><?= htmlspecialchars((string)visitfy_get($contentConfig, 'team.kristian_text', ''), ENT_QUOTES, 'UTF-8') ?></p>
-        </article>
-      </div>
     </div>
-  </section>
+  </div>
+  <figure class="about-hero__photo">
+    <?= vf_team_pic($contentConfig, ['sizes' => '(max-width: 900px) 100vw, 45vw', 'loading' => 'eager', 'prio' => 'high']) ?>
+  </figure>
+</section>
+
+<section class="facts light" aria-label="Visitfy in Zahlen">
+<?php foreach ($aboutFacts as [$num, $label]): ?>
+  <div class="up"><b><?= vf_e($num) ?></b><span><?= vf_e($label) ?></span></div>
+<?php endforeach; ?>
+</section>
+
+<?php if ($aboutTraits): ?>
+<section class="traits white" aria-labelledby="traits-h">
+  <h2 class="h2 up" id="traits-h"><?= vf_e((string)visitfy_get($contentConfig, 'about.features_title', 'Was uns auszeichnet')) ?></h2>
+  <ul class="traits__list up">
+<?php foreach ($aboutTraits as [$t, $d]): ?>
+    <li><b><?= vf_e($t) ?></b><?php if ($d !== ''): ?><span><?= vf_e($d) ?></span><?php endif; ?></li>
+<?php endforeach; ?>
+  </ul>
+</section>
+<?php endif; ?>
+
+<section class="cta-band" aria-label="Kontakt">
+  <h2 class="h2">Ihr Rundgang. In höchstens 5 Tagen online.</h2>
+  <a class="btn" href="<?= vf_e(visitfy_page_url('kontakt')) ?>">Kostenloses Angebot</a>
+</section>
 
 </main>
 

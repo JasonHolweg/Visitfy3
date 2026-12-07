@@ -1,24 +1,24 @@
 <?php
 /**
- * Visitfy3 – pages/kontakt.php
- * Contact page with form, server-side validation, honeypot, CSRF, DSGVO checkbox.
+ * Visitfy3 – pages/kontakt.php · Design 2026
+ * Anfrageseite und zugleich Empfänger aller Anfrageformulare (Startseite und diese Seite).
+ *
+ * Schutz wie beim Partnerformular: Honeypot, Formular-Token mit Mindestzeit und Begrenzung pro Absender
+ * (partials/formguard.php), Link-Spam-Filter, optional Turnstile. Keine Sitzung, kein Cookie.
+ * Mit JavaScript schickt site.js das Formular per fetch (Accept: application/json) und bekommt JSON zurück;
+ * ohne JavaScript wird die Seite mit einer Meldung neu angezeigt.
+ *
+ * Bis Phase 28 prüfte die Seite ein Sitzungs-CSRF-Token. Das Formular auf der Startseite hatte dieses Token nie,
+ * deshalb endete jede Anfrage von der Startseite mit „Ungültige Anfrage“.
  */
 require __DIR__ . '/../partials/cms.php';
 require __DIR__ . '/../partials/mail.php';
 require_once __DIR__ . '/../partials/turnstile.php';
+require_once __DIR__ . '/../partials/formguard.php';
+require_once __DIR__ . '/../partials/ui.php';
 
-/* ── Session for CSRF token ────────────────────────────── */
-if (session_status() === PHP_SESSION_NONE) {
-    session_set_cookie_params([
-        'httponly' => true,
-        'samesite' => 'Lax',
-        'secure'   => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
-    ]);
-    session_start();
-}
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(24));
-}
+$isPost = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
+$wantsJson = $isPost && str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
 
 $root = visitfy_site_root();
 $canonicalPath = visitfy_page_url('kontakt');
@@ -59,47 +59,46 @@ if (($mailConfig['MAILGUN_FROM_NAME'] ?? '') === '') {
 $formSent  = false;
 $formError = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    /* CSRF check */
-    $csrfToken = (string)($_POST['csrf_token'] ?? '');
-    if (!hash_equals((string)($_SESSION['csrf_token'] ?? ''), $csrfToken)) {
-        $formError = 'Ungültige Anfrage. Bitte laden Sie die Seite neu.';
-    /* Honeypot check */
-    } elseif (!empty($_POST['hp_website'])) {
-        /* Silent reject */
+if ($isPost) {
+    $guard = visitfy_formguard_check('kontakt', (string)($_POST['ft'] ?? ''));
+    /* Honeypot ausgefüllt oder schneller als ein Mensch: still annehmen, nichts senden */
+    if (!empty($_POST['hp_website']) || $guard === 'too_fast') {
         $formSent = true;
-    /* Turnstile check */
+    } elseif ($guard !== 'ok') {
+        $formError = 'Die Seite war zu lange geöffnet. Bitte laden Sie sie neu und senden Sie die Anfrage noch einmal ab.';
     } elseif (visitfy_turnstile_is_enabled() && !visitfy_turnstile_verify(
         (string)($_POST['cf-turnstile-response'] ?? ''),
         (string)($_SERVER['REMOTE_ADDR'] ?? '')
     )) {
         $formError = 'Bitte bestätigen Sie, dass Sie kein Roboter sind.';
     } else {
-        /* Sanitize & validate */
+        /* Pflicht: Name, E-Mail, Datenschutz. Alles andere ist freiwillig. */
         $name     = trim(strip_tags($_POST['name']     ?? ''));
         $firma    = trim(strip_tags($_POST['firma']    ?? ''));
         $email    = trim(strip_tags($_POST['email']    ?? ''));
         $telefon  = trim(strip_tags($_POST['telefon']  ?? ''));
         $branche  = trim(strip_tags($_POST['branche']  ?? ''));
         $nachricht= trim(strip_tags($_POST['nachricht']?? ''));
-        $dsgvo    = isset($_POST['dsgvo']) ? (bool)$_POST['dsgvo'] : false;
+        $dsgvo    = !empty($_POST['dsgvo']);
 
         $allowedBranchen = ['gastronomie','hotel','immobilien','einzelhandel','praxis','fitness','sonstiges',''];
 
-        if (empty($name) || strlen($name) > 120) {
-            $formError = 'Bitte geben Sie einen gültigen Namen an.';
-        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 200) {
+        if ($name === '' || mb_strlen($name) > 120) {
+            $formError = 'Bitte geben Sie Ihren Namen an.';
+        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 200 || preg_match('/[\r\n]/', $email)) {
             $formError = 'Bitte geben Sie eine gültige E-Mail-Adresse an.';
-        } elseif (strlen($telefon) > 40) {
-            $formError = 'Die Telefonnummer ist zu lang.';
-        } elseif (empty($nachricht) || strlen($nachricht) > 3000) {
-            $formError = 'Bitte geben Sie eine Nachricht ein (max. 3000 Zeichen).';
+        } elseif (mb_strlen($firma) > 160 || mb_strlen($telefon) > 40) {
+            $formError = 'Firma oder Telefonnummer ist zu lang.';
+        } elseif (mb_strlen($nachricht) > 3000) {
+            $formError = 'Ihre Nachricht ist zu lang (max. 3.000 Zeichen).';
         } elseif (!$dsgvo) {
-            $formError = 'Bitte akzeptieren Sie die Datenschutzerklärung.';
+            $formError = 'Bitte bestätigen Sie die Datenschutzhinweise.';
         } elseif (!in_array($branche, $allowedBranchen, true)) {
             $formError = 'Ungültige Branchenauswahl.';
-        } elseif (preg_match('/[\r\n]/', $email)) {
-            $formError = 'Ungültige E-Mail-Adresse.';
+        } elseif (visitfy_formguard_is_spam($nachricht, [$name, $firma, $telefon])) {
+            $formSent = true; /* typischer Link-Spam: still annehmen */
+        } elseif (!visitfy_formguard_rate('kontakt')) {
+            $formError = 'Sie haben uns gerade schon geschrieben, wir melden uns. Eilt es? Rufen Sie an: +49 1520 6955260.';
         } elseif (!visitfy_mail_is_configured($mailConfig)) {
             $formError = 'Das Kontaktformular ist im Moment noch nicht vollständig eingerichtet. Bitte schreiben Sie uns direkt an ' . $contactEmail . '.';
         } else {
@@ -116,9 +115,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 . "E-Mail: $safeEmail\n"
                 . "Telefon: $safeTelefon\n"
                 . "Branche: $safeBranche\n\n"
-                . "Nachricht:\n$nachricht\n";
+                . "Nachricht:\n" . ($nachricht !== '' ? $nachricht : '—') . "\n";
 
-            $escapedMessage = nl2br(htmlspecialchars($nachricht, ENT_QUOTES, 'UTF-8'));
+            $escapedMessage = $nachricht !== '' ? nl2br(htmlspecialchars($nachricht, ENT_QUOTES, 'UTF-8')) : '—';
 
             /* ── Admin notification email ── */
             $row = static function (string $label, string $value): string {
@@ -247,7 +246,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 $formSent = true;
-                $_SESSION['csrf_token'] = bin2hex(random_bytes(24));
+                visitfy_formguard_rate('kontakt', true);
 
                 /* Statistik: erfolgreiche Anfrage zählen (cookielos, partials/stats.php) */
                 require_once __DIR__ . '/../partials/stats.php';
@@ -257,141 +256,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+/* Mit JavaScript: JSON statt Seite */
+if ($wantsJson) {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($formSent ? ['ok' => true] : ['ok' => false, 'error' => $formError !== '' ? $formError : 'Ungültige Anfrage.'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+if ($isPost) {
+    header('Cache-Control: no-store');
+}
+
+$old = static fn(string $key): string => $formSent ? '' : vf_e((string)($_POST[$key] ?? ''));
+$branchen = [
+    'gastronomie'  => 'Gastronomie',
+    'hotel'        => 'Hotel und Wellness',
+    'immobilien'   => 'Immobilien',
+    'einzelhandel' => 'Einzelhandel und Showroom',
+    'praxis'       => 'Praxis und Medizin',
+    'fitness'      => 'Fitness und Sport',
+    'sonstiges'    => 'Sonstiges',
+];
+$selBranche = $formSent ? '' : (string)($_POST['branche'] ?? '');
+$navCurrent = 'kontakt';
+$navCta = ['Angebot anfragen', '#anfrage'];
+
 require __DIR__ . '/../partials/head.php';
 require __DIR__ . '/../partials/header.php';
 ?>
-
 <main id="main-content">
 
-  <section class="page-hero">
-    <div class="container">
-      <p class="section-eyebrow fade-up"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.eyebrow', 'Kontakt'), ENT_QUOTES, 'UTF-8') ?></p>
-      <h1 class="fade-up delay-1"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.title', 'Angebot anfragen'), ENT_QUOTES, 'UTF-8') ?></h1>
-      <p class="fade-up delay-2">
-        <?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.sub', 'Unverbindlich, persönlich und kostenlos. Wir melden uns innerhalb von 24 Stunden.'), ENT_QUOTES, 'UTF-8') ?>
-      </p>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="container">
-      <div class="contact-grid">
-
-        <!-- Contact info -->
-        <div class="contact-info fade-up">
-          <h3><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.sidebar_heading', 'So erreichen Sie uns'), ENT_QUOTES, 'UTF-8') ?></h3>
-          <p>
-            <?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.sidebar_text', 'Nutzen Sie das Formular für eine schnelle Anfrage – oder schreiben Sie uns direkt per E-Mail.'), ENT_QUOTES, 'UTF-8') ?>
-          </p>
-          <p style="margin-top:1.5rem">
-            <a href="mailto:<?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?></a>
-          </p>
-          <div style="margin-top:2.5rem">
-            <p style="font-size:0.78rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.75rem"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.response_label', 'Antwortzeit'), ENT_QUOTES, 'UTF-8') ?></p>
-            <p><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.response_text', 'In der Regel innerhalb von 24 Stunden an Werktagen.'), ENT_QUOTES, 'UTF-8') ?></p>
-          </div>
-          <div style="margin-top:2rem">
-            <p style="font-size:0.78rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.75rem"><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.location_label', 'Standort'), ENT_QUOTES, 'UTF-8') ?></p>
-            <p><?= htmlspecialchars((string)visitfy_get($contentConfig, 'kontakt_text.location_text', 'Flensburg, Deutschland'), ENT_QUOTES, 'UTF-8') ?></p>
-          </div>
-        </div>
-
-        <!-- Form -->
-        <div class="contact-form-box fade-up delay-2">
+<section class="contact contact--page" id="anfrage" aria-labelledby="k-h">
+  <div>
+    <p class="phead__k">Kontakt</p>
+    <h1 class="h2" id="k-h">Angebot anfragen.</h1>
+    <p class="contact__sub">Kostenlos und unverbindlich. Antwort in unter 24&nbsp;Stunden.</p>
+    <p class="contact__direct"><a href="tel:+4915206955260">+49 1520 6955260</a><a href="mailto:<?= vf_e($contactEmail) ?>"><?= vf_e($contactEmail) ?></a></p>
+  </div>
+  <form class="form" action="<?= vf_e(visitfy_page_url('kontakt')) ?>" method="post" data-ajax data-ok="Danke! Ihre Anfrage ist da. Wir melden uns in unter 24 Stunden." novalidate>
+    <div class="hp" aria-hidden="true"><label for="hp_website">Website</label><input type="text" id="hp_website" name="hp_website" tabindex="-1" autocomplete="off"></div>
+    <input type="hidden" name="ft" value="<?= vf_e(visitfy_formguard_token('kontakt')) ?>">
+    <label class="field"><span>Name</span><input name="name" autocomplete="name" maxlength="120" required value="<?= $old('name') ?>"></label>
+    <label class="field"><span>E-Mail</span><input type="email" name="email" autocomplete="email" maxlength="200" required value="<?= $old('email') ?>"></label>
+    <label class="field"><span>Firma <em>optional</em></span><input name="firma" autocomplete="organization" maxlength="160" value="<?= $old('firma') ?>"></label>
+    <label class="field"><span>Telefon <em>optional</em></span><input type="tel" name="telefon" autocomplete="tel" maxlength="40" value="<?= $old('telefon') ?>"></label>
+    <label class="field field--wide"><span>Branche <em>optional</em></span><select name="branche"><option value="">Bitte wählen</option><?php foreach ($branchen as $val => $label): ?><option value="<?= vf_e($val) ?>"<?= $selBranche === $val ? ' selected' : '' ?>><?= vf_e($label) ?></option><?php endforeach; ?></select></label>
+    <label class="field field--wide"><span>Was möchten Sie zeigen? <em>optional</em></span><textarea name="nachricht" rows="3" maxlength="3000"><?= $old('nachricht') ?></textarea></label>
+    <label class="check"><input type="checkbox" name="dsgvo" value="1" required<?= !$formSent && !empty($_POST['dsgvo']) ? ' checked' : '' ?>><span>Ich habe die <a href="<?= vf_e(visitfy_page_url('datenschutz')) ?>">Datenschutzhinweise</a> gelesen und bin mit der Verarbeitung meiner Angaben zur Bearbeitung der Anfrage einverstanden.</span></label>
+    <?= visitfy_turnstile_widget() ?>
+    <button class="btn" type="submit">Angebot anfragen</button>
 <?php if ($formSent): ?>
-          <div class="form-status success" role="alert" style="display:block">
-            ✓ Vielen Dank! Ihre Anfrage ist eingegangen. Wir melden uns bald.
-          </div>
-<?php elseif ($formError): ?>
-          <div class="form-status error" role="alert" style="display:block">
-            <?= htmlspecialchars($formError, ENT_QUOTES, 'UTF-8') ?>
-          </div>
+    <p class="form__msg is-ok" role="status">Danke! Ihre Anfrage ist da. Wir melden uns in unter 24 Stunden.</p>
+<?php elseif ($formError !== ''): ?>
+    <p class="form__msg is-err" role="status"><?= vf_e($formError) ?></p>
+<?php else: ?>
+    <p class="form__msg" role="status" hidden></p>
 <?php endif; ?>
-
-          <form method="post" action="<?= htmlspecialchars(visitfy_page_url('kontakt'), ENT_QUOTES, 'UTF-8') ?>" novalidate>
-            <!-- CSRF token -->
-            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
-            <!-- Honeypot -->
-            <div class="form-honeypot" aria-hidden="true">
-              <label for="hp_website">Website</label>
-              <input type="text" id="hp_website" name="hp_website" tabindex="-1" autocomplete="off">
-            </div>
-
-            <div class="form-row">
-              <div class="form-group">
-                <label for="k_name">Name *</label>
-                <input type="text" id="k_name" name="name" required autocomplete="name"
-                       value="<?= htmlspecialchars($_POST['name'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                       placeholder="Max Mustermann">
-              </div>
-              <div class="form-group">
-                <label for="k_firma">Firma</label>
-                <input type="text" id="k_firma" name="firma" autocomplete="organization"
-                       value="<?= htmlspecialchars($_POST['firma'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                       placeholder="Muster GmbH">
-              </div>
-            </div>
-
-            <div class="form-row">
-              <div class="form-group">
-                <label for="k_email">E-Mail *</label>
-                <input type="email" id="k_email" name="email" required autocomplete="email"
-                       value="<?= htmlspecialchars($_POST['email'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                       placeholder="name@firma.de">
-              </div>
-              <div class="form-group">
-                <label for="k_telefon">Telefon (optional)</label>
-                <input type="tel" id="k_telefon" name="telefon" autocomplete="tel"
-                       value="<?= htmlspecialchars($_POST['telefon'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                       placeholder="+49 …">
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="k_branche">Branche</label>
-              <select id="k_branche" name="branche">
-                <option value="">Bitte wählen…</option>
-                <?php
-                $branchen = [
-                    'gastronomie' => 'Gastronomie (Restaurant, Café, Bar)',
-                    'hotel'       => 'Hotel &amp; Wellness',
-                    'immobilien'  => 'Immobilien',
-                    'einzelhandel'=> 'Einzelhandel &amp; Showroom',
-                    'praxis'      => 'Praxis &amp; Medizin',
-                    'fitness'     => 'Fitness &amp; Sport',
-                    'sonstiges'   => 'Sonstiges',
-                ];
-                $selBranche = $_POST['branche'] ?? '';
-                foreach ($branchen as $val => $label):
-                    $sel = ($selBranche === $val) ? ' selected' : '';
-                ?>
-                <option value="<?= htmlspecialchars($val, ENT_QUOTES, 'UTF-8') ?>"<?= $sel ?>><?= $label ?></option>
-                <?php endforeach; ?>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="k_nachricht">Nachricht *</label>
-              <textarea id="k_nachricht" name="nachricht" required rows="5"
-                        placeholder="Beschreiben Sie kurz Ihre Location und was Sie sich vorstellen…"><?= htmlspecialchars($_POST['nachricht'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
-            </div>
-
-            <div class="form-check">
-              <input type="checkbox" id="k_dsgvo" name="dsgvo" required<?= !empty($_POST['dsgvo']) ? ' checked' : '' ?>>
-              <label for="k_dsgvo">
-                Ich habe die <a href="<?= htmlspecialchars(visitfy_page_url('datenschutz'), ENT_QUOTES, 'UTF-8') ?>">Datenschutzerklärung</a> gelesen und bin mit der
-                Verarbeitung meiner Daten zur Bearbeitung meiner Anfrage einverstanden. *
-              </label>
-            </div>
-
-            <?= visitfy_turnstile_widget() ?>
-            <button type="submit" class="btn btn-primary js-btnfx-kontakt" style="width:100%">Anfrage absenden</button>
-          </form>
-        </div>
-
-      </div><!-- /.contact-grid -->
-    </div>
-  </section>
+  </form>
+</section>
 
 </main>
 

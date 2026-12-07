@@ -1,13 +1,14 @@
 <?php
 /**
- * Visitfy3 – pages/partner.php
- * Partner-werden Seite: Zahlen, Netzwerk-Karte, Verdienst-Rechner,
- * Partner-Dashboard, Empfehlungsprogramm, FAQ, Formular.
+ * Visitfy3 – pages/partner.php · Design 2026 („v4“)
+ * Partner-werden Seite: Zahl und Netzwerk-Karte, freie Bundesländer, Verdienst-Rechner,
+ * Partner-Dashboard im 3D-Laptop, Empfehlungsprogramm, Partnerstimmen, FAQ, Formular.
  * Zahlen + Standorte: partials/partner-network.php
  */
 require __DIR__ . '/../partials/cms.php';
 require_once __DIR__ . '/../partials/formguard.php';
 require_once __DIR__ . '/../partials/turnstile.php';
+require_once __DIR__ . '/../partials/ui.php';
 $root = visitfy_site_root();
 $canonicalPath = visitfy_page_url('partner');
 $contentConfig = visitfy_load_json(__DIR__ . '/../assets/data/content.json', []);
@@ -72,8 +73,8 @@ $rangeMin = 1;
 $rangeMax = 30;
 $rangePos = static function (int $v) use ($rangeMin, $rangeMax): string {
     $f = ($v - $rangeMin) / ($rangeMax - $rangeMin);
-    // Daumen ist 22 px breit: Position entspricht der Daumenmitte
-    return sprintf('calc(%.3f%% + %.2fpx)', $f * 100, 11 - $f * 22);
+    // Daumen ist 24 px breit: Position entspricht der Daumenmitte
+    return sprintf('calc(%.3f%% + %.2fpx)', $f * 100, 12 - $f * 24);
 };
 
 /* Partnerstimmen: live nur vollständige, freigegebene Einträge.
@@ -155,7 +156,8 @@ $faq = [
 $pageTitle = 'Partner werden bei Visitfy | 360°-Rundgänge verkaufen';
 $pageDesc  = 'Visitfy-Partner machen im Schnitt ' . $eur($avgRevenue) . ' € Umsatz im Monat mit rund ' . $avgTours . ' 360°-Rundgängen. ' . $partners . ' Partner deutschlandweit, viele Regionen sind noch frei, vor allem im Süden.';
 $pageOgImg = 'assets/img/og-partner.png';
-$extraScripts = ['assets/js/partner.js'];
+$navCurrent = 'partner';
+$navCta = ['Partner werden', '#partner-form'];
 
 $pageUrl = visitfy_page_url('partner', true);
 require_once __DIR__ . '/../partials/schema.php';
@@ -174,568 +176,221 @@ $jsonLd = [[
     ],
 ]];
 
+
+/* Karte: beschriftete Orte (Rest ohne Namen, damit sich nichts überlappt); l = Name links vom Punkt */
+$labelsOn = ['Flensburg' => 'r', 'Kiel' => 'r', 'Hamburg' => 'r', 'Hannover' => 'r', 'Osnabrück' => 'l', 'Berlin-Neukölln' => 'r', 'Hanau' => 'r', 'Stuttgart' => 'r'];
+$labelsOpen = ['München' => 'r', 'Nürnberg' => 'r', 'Regensburg' => 'r', 'Karlsruhe' => 'l', 'Freiburg' => 'l'];
+$mapLabel = static function (array $p, int $i, string $side, bool $open) use ($mapW, $mapH): string {
+    $name = str_starts_with($p['name'], 'Berlin') ? 'Berlin' : $p['name'];
+    return '<span class="pmap__l' . ($open ? ' pmap__l--open' : '') . ($side === 'l' ? ' pmap__l--left' : '') . '" style="left:'
+        . round($p['x'] / $mapW * 100, 2) . '%;top:' . round($p['y'] / $mapH * 100, 2) . '%;--i:' . $i . '">' . vf_e($name) . '</span>';
+};
+$voiceImg = static function (array $v): array {
+    $file = strtok($v['foto'], '?');
+    return [pathinfo((string)$file, PATHINFO_FILENAME), $file];
+};
+
 require __DIR__ . '/../partials/head.php';
 require __DIR__ . '/../partials/header.php';
 ?>
+<main id="main-content">
 
-<main id="main-content" class="pw">
-
-  <!-- ── HERO ─────────────────────────────────────────────── -->
-  <section class="pw-hero" aria-labelledby="pw-hero-title">
-    <div class="container pw-hero-inner">
-      <p class="section-eyebrow fade-up">Das Visitfy-Partnerprogramm</p>
-
-      <h1 id="pw-hero-title" class="pw-hero-title fade-up delay-1">
-        <span class="pw-hero-kicker">Unsere Partner machen im Schnitt</span>
-        <span class="pw-hero-number">
-          <span data-countup data-target="<?= $avgRevenue ?>"><?= $eur($avgRevenue) ?></span><span class="pw-hero-currency">&nbsp;€</span>
-        </span>
-        <span class="pw-hero-kicker">Umsatz. Jeden Monat.<sup><a href="#pw-footnote" aria-label="Hinweis zu den Zahlen">*</a></sup></span>
-      </h1>
-
-      <p class="pw-hero-sub fade-up delay-2">
-        Mit rund <?= $avgTours ?> verkauften 360°-Rundgängen im Monat. Die besten Partner liegen deutlich darüber.
-        Du bringst den Einsatz mit, wir das System, das funktioniert.
-      </p>
-
-      <div class="pw-hero-actions fade-up delay-3">
-        <a href="#partner-form" class="btn btn-primary js-btnfx-partner">Jetzt Partner werden</a>
-        <a href="#pw-map" class="btn btn-secondary">Partner-Karte ansehen</a>
-      </div>
-
-      <dl class="pw-stats fade-up delay-4">
-        <div class="pw-stat">
-          <dt>Aktive Partner</dt>
-          <dd><span data-countup data-target="<?= $partners ?>"><?= $partners ?></span></dd>
-        </div>
-        <div class="pw-stat">
-          <dt>Ø Rundgänge pro Monat</dt>
-          <dd><span data-countup data-target="<?= $avgTours ?>"><?= $avgTours ?></span></dd>
-        </div>
-        <div class="pw-stat">
-          <dt>Ø Umsatz pro Rundgang</dt>
-          <dd>~<span data-countup data-target="<?= round($perTour) ?>"><?= $eur($perTour) ?></span>&nbsp;€</dd>
-        </div>
-        <div class="pw-stat">
-          <dt>Empfehlungsprämie</dt>
-          <dd><span data-countup data-target="<?= $refPct ?>"><?= $refPct ?></span>&nbsp;%</dd>
-        </div>
-      </dl>
+<!-- 1 · HERO: die Zahl und das Netzwerk -->
+<section class="ph" id="start" aria-labelledby="ph-h">
+  <div class="ph__copy">
+    <h1 class="ph__h1" id="ph-h">
+      <span class="ph__k">Unsere Partner machen im Schnitt</span>
+      <span class="ph__num"><span data-count="<?= $avgRevenue ?>"><?= $eur($avgRevenue) ?></span>&nbsp;€</span>
+      <span class="ph__k">Umsatz. Jeden Monat.<sup><a href="#fussnote" aria-label="Hinweis zu den Zahlen">*</a></sup></span>
+    </h1>
+    <p class="ph__sub">Mit rund <?= $avgTours ?> verkauften Rundgängen. Du bringst den Einsatz mit, wir das System.</p>
+    <div class="ph__cta">
+      <a class="btn" href="#partner-form">Jetzt Partner werden</a>
+      <a class="link" href="#rechner">Was ist für dich drin?</a>
     </div>
-  </section>
+    <dl class="ph__stats">
+      <div><dt>Aktive Partner</dt><dd><?= $partners ?></dd></div>
+      <div><dt>Ø Rundgänge im Monat</dt><dd><?= $avgTours ?></dd></div>
+      <div><dt>Ø Umsatz pro Rundgang</dt><dd>~<?= $eur($perTour) ?>&nbsp;€</dd></div>
+      <div><dt>Empfehlungsprämie</dt><dd><?= $refPct ?>&nbsp;%</dd></div>
+    </dl>
+  </div>
+  <figure class="ph__map" id="pw-map">
+    <div class="pmap" role="img" aria-label="Deutschlandkarte mit <?= $partners ?> Visitfy-Partnern von Flensburg bis Stuttgart. Freie Regionen unter anderem in <?= $h($listDe($openNames)) ?>."><svg class="map" viewBox="<?= $h($map['viewbox']) ?>" aria-hidden="true" focusable="false"><?= vf_dots_map($net) ?></svg><?php
+      foreach ($net['active'] as $i => $p) { if (isset($labelsOn[$p['name']])) echo $mapLabel($p, $i, $labelsOn[$p['name']], false); }
+      foreach ($net['open'] as $i => $p) { if (isset($labelsOpen[$p['name']])) echo $mapLabel($p, $i, $labelsOpen[$p['name']], true); }
+    ?></div>
+    <figcaption class="map__legend"><span>Partner</span><span>frei</span></figcaption>
+  </figure>
+</section>
 
-  <!-- ── KARTE ────────────────────────────────────────────── -->
-  <section class="section pw-map-section" id="pw-map" aria-labelledby="pw-map-title">
-    <div class="container pw-map-layout">
-      <div class="pw-map-copy">
-        <p class="section-eyebrow pw-left fade-up">Das Visitfy-Netzwerk</p>
-        <h2 class="section-title pw-left fade-up delay-1" id="pw-map-title"><?= $partners ?> Partner.<br>Von Flensburg bis Stuttgart.</h2>
-        <p class="pw-copy fade-up delay-2">
-          Jeder leuchtende Punkt ist ein Partner, der mit Visitfy sein eigenes Geschäft aufgebaut hat.
-          Wo noch kein Punkt leuchtet, ist dein Gebiet frei. <strong>Am dringendsten suchen wir im Süden.</strong>
-        </p>
+<!-- 2 · FREIE BUNDESLÄNDER -->
+<section class="pfree light" aria-labelledby="free-h">
+  <p class="pfree__num up" aria-hidden="true"><?= $freeCount ?><small>von <?= $stateCount ?></small></p>
+  <div class="up">
+    <h2 class="h2" id="free-h"><span class="vh"><?= $freeCount ?> von <?= $stateCount ?> </span>Bundesländern haben noch keinen Visitfy-Partner.</h2>
+    <p class="pfree__list"><?= $h($listDe($freeStates)) ?>.</p>
+    <p class="pfree__sub">Wer dort jetzt startet, ist in seiner Region der Erste.</p>
+    <a class="btn btn--dark" href="#partner-form" data-city>Meine Region anfragen</a>
+  </div>
+</section>
 
-        <ul class="pw-city-list fade-up delay-3" aria-label="Aktive Partner-Standorte">
-          <?php foreach ($net['active'] as $i => $p): ?>
-            <li>
-              <button type="button" class="pw-city" data-pin="a<?= $i ?>">
-                <span class="pw-city-dot" aria-hidden="true"></span><?= $h($p['name']) ?>
-              </button>
-            </li>
-          <?php endforeach; ?>
-        </ul>
-
-        <div class="pw-legend fade-up delay-4" aria-hidden="true">
-          <span><i class="pw-legend-dot"></i>Aktiver Partner</span>
-          <span><i class="pw-legend-dot pw-legend-dot--open"></i>Freie Region</span>
-        </div>
+<!-- 3 · RECHNER -->
+<section class="calc" id="rechner" aria-labelledby="calc-h">
+  <h2 class="h2 up" id="calc-h">Was ist für dich drin?</h2>
+  <div class="calc__grid up" data-per="<?= $h(round($perTour, 3)) ?>" data-avg="<?= $avgTours ?>">
+    <div class="calc__ctl">
+      <label class="calc__label" for="calc-n">Verkaufte Rundgänge pro Monat</label>
+      <output class="calc__n" for="calc-n" data-o="n"><?= $avgTours ?></output>
+      <div class="calc__range">
+        <input type="range" id="calc-n" min="<?= $rangeMin ?>" max="<?= $rangeMax ?>" step="1" value="<?= $avgTours ?>" aria-describedby="calc-fine">
+        <span class="calc__avg" style="left:<?= $rangePos($avgTours) ?>" aria-hidden="true">Ø Partner</span>
       </div>
-
-      <div class="pw-map-wrap">
-        <figure class="pw-map" role="img" aria-label="Deutschlandkarte mit <?= $partners ?> Visitfy-Partnern von Flensburg bis Stuttgart. Freie Regionen unter anderem in <?= $h($listDe(array_merge($openNames, array_slice(array_column($net['free'], 'name'), 0, 8)))) ?>.">
-          <svg viewBox="<?= $h($map['viewbox']) ?>" class="pw-map-svg" aria-hidden="true" focusable="false">
-            <defs>
-              <pattern id="pwDots" width="6.5" height="6.5" patternUnits="userSpaceOnUse">
-                <circle cx="3.25" cy="3.25" r="1.05" fill="#ffffff" />
-              </pattern>
-              <linearGradient id="pwArcGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#ffffff" stop-opacity="0.55" />
-                <stop offset="1" stop-color="#ffffff" stop-opacity="0.12" />
-              </linearGradient>
-              <path id="pwDE" d="<?= $map['outline'] ?>" pathLength="1" />
-            </defs>
-
-            <g class="pw-map-base">
-              <use href="#pwDE" class="pw-map-dots" fill="url(#pwDots)" />
-              <path class="pw-map-states" d="<?= $map['states'] ?>" />
-              <use href="#pwDE" class="pw-map-outline" />
-            </g>
-
-            <g class="pw-arcs">
-              <?php foreach ($net['active'] as $i => $p): if (!empty($p['hq'])) continue; ?>
-                <path d="<?= $arc($hq, $p) ?>" pathLength="1" style="--i:<?= $i ?>" />
-              <?php endforeach; ?>
-            </g>
-
-            <g class="pw-pins-free">
-              <?php foreach ($net['free'] as $i => $p): ?>
-                <g transform="translate(<?= $p['x'] ?> <?= $p['y'] ?>)">
-                  <g class="pw-pin pw-pin--free" style="--i:<?= $i ?>;--t:<?= ($i * 7) % 11 ?>">
-                    <circle class="pw-pin-ring" r="5" />
-                  </g>
-                </g>
-              <?php endforeach; ?>
-            </g>
-
-            <g class="pw-pins-open">
-              <?php foreach ($net['open'] as $i => $p): ?>
-                <g transform="translate(<?= $p['x'] ?> <?= $p['y'] ?>)">
-                  <g class="pw-pin pw-pin--open" style="--i:<?= $i ?>">
-                    <circle class="pw-pin-ring" r="8" />
-                    <circle class="pw-pin-core" r="2.4" />
-                  </g>
-                </g>
-              <?php endforeach; ?>
-            </g>
-
-            <g class="pw-pins">
-              <?php foreach ($net['active'] as $i => $p): ?>
-                <g transform="translate(<?= $p['x'] ?> <?= $p['y'] ?>)">
-                  <g class="pw-pin<?= !empty($p['hq']) ? ' pw-pin--hq' : '' ?>" data-pin-id="a<?= $i ?>" style="--i:<?= $i ?>">
-                    <circle class="pw-pin-pulse" r="5" />
-                    <circle class="pw-pin-halo" r="8" />
-                    <circle class="pw-pin-core" r="4" />
-                  </g>
-                </g>
-              <?php endforeach; ?>
-            </g>
-          </svg>
-
-          <!-- HTML-Labels über der Karte (scharf auf allen Displays) -->
-          <div class="pw-map-labels" aria-hidden="true">
-            <?php foreach ($net['active'] as $i => $p): ?>
-              <span class="pw-label" data-label-id="a<?= $i ?>" style="left:<?= $pct($p['x'], $mapW) ?>%;top:<?= $pct($p['y'], $mapH) ?>%"><?= $h($p['name']) ?></span>
-            <?php endforeach; ?>
-            <?php foreach ($net['open'] as $i => $p): ?>
-              <span class="pw-label pw-label--open" style="left:<?= $pct($p['x'], $mapW) ?>%;top:<?= $pct($p['y'], $mapH) ?>%;--i:<?= $i ?>"><?= $h($p['name']) ?></span>
-            <?php endforeach; ?>
-          </div>
-        </figure>
-      </div>
+      <div class="calc__scale" aria-hidden="true"><?php foreach ([1, 10, 20, 30] as $tick): ?><span style="left:<?= $rangePos($tick) ?>"><?= $tick ?></span><?php endforeach; ?></div>
     </div>
-
-    <!-- Freie Bundesländer -->
-    <div class="container">
-      <div class="pw-free fade-up">
-        <p class="pw-free-figure">
-          <span class="pw-free-num" data-countup data-target="<?= $freeCount ?>"><?= $freeCount ?></span>
-          <span class="pw-free-of">von <?= $stateCount ?><br>Bundesländern</span>
-        </p>
-        <div class="pw-free-body">
-          <h3 class="pw-free-title">haben noch keinen einzigen Visitfy-Partner.</h3>
-          <p class="pw-copy">
-            Dort ist jede Stadt noch zu haben, und wer jetzt startet, ist in seiner Region der Erste.
-            Besonders gesucht: <?= $h($listDe(array_slice($openNames, 0, 5))) ?>.
-          </p>
-          <ul class="pw-chips" aria-label="Bundesländer ohne Visitfy-Partner">
-            <?php foreach ($freeStates as $state): ?><li><?= $h($state) ?></li><?php endforeach; ?>
-          </ul>
-          <a href="#partner-form" class="btn btn-primary js-btnfx-partner" data-prefill-city>Meine Region anfragen</a>
-        </div>
-      </div>
+    <div class="calc__out">
+      <p class="calc__row"><span class="calc__k">Umsatz pro Monat</span><span class="calc__v"><span data-o="m"><?= $eur($avgRevenue) ?></span>&nbsp;€</span></p>
+      <p class="calc__row"><span class="calc__k">Umsatz pro Jahr</span><span class="calc__v calc__v--y"><span data-o="y"><?= $eur($avgRevenue * 12) ?></span>&nbsp;€</span></p>
+      <p class="calc__note" data-o="note" aria-live="polite">Genau der Schnitt unserer Partner.</p>
     </div>
-  </section>
+  </div>
+  <p class="calc__fine" id="calc-fine">Beispielrechnung mit Ø ~<?= $eur($perTour) ?>&nbsp;€ Umsatz pro Rundgang. Umsatz, nicht Gewinn. Keine Verdienstgarantie.</p>
+</section>
 
-  <!-- ── RECHNER ──────────────────────────────────────────── -->
-  <section class="section pw-calc-section" aria-labelledby="pw-calc-title">
-    <div class="container">
-      <p class="section-eyebrow fade-up">Dein Potenzial</p>
-      <h2 class="section-title fade-up delay-1" id="pw-calc-title">Was ist für dich drin?</h2>
-      <p class="section-sub fade-up delay-2">Schieb den Regler. Gerechnet wird mit dem echten Durchschnittsumsatz unserer Partner pro Rundgang.</p>
-
-      <div class="pw-calc glass fade-up delay-3" data-pw-calc data-per-tour="<?= $h(round($perTour, 3)) ?>" data-avg="<?= $avgTours ?>">
-        <div class="pw-calc-control">
-          <label for="pw-tours" class="pw-calc-label">
-            Verkaufte Rundgänge pro Monat
-            <output for="pw-tours" class="pw-calc-tours" data-out="tours"><?= $avgTours ?></output>
-          </label>
-          <div class="pw-range">
-            <input type="range" id="pw-tours" min="<?= $rangeMin ?>" max="<?= $rangeMax ?>" step="1" value="<?= $avgTours ?>" aria-describedby="pw-calc-hint">
-            <span class="pw-range-avg" style="left:<?= $rangePos($avgTours) ?>" aria-hidden="true">Ø Partner</span>
-          </div>
-          <div class="pw-range-scale" aria-hidden="true">
-            <?php foreach ([1, 10, 20, 30] as $tick): ?>
-              <span style="left:<?= $rangePos($tick) ?>"><?= $tick ?></span>
-            <?php endforeach; ?>
-          </div>
-        </div>
-
-        <div class="pw-calc-results">
-          <div class="pw-calc-result">
-            <span class="pw-calc-result-label">Umsatz pro Monat</span>
-            <span class="pw-calc-result-value"><span data-out="month"><?= $eur($avgRevenue) ?></span>&nbsp;€</span>
-          </div>
-          <div class="pw-calc-result pw-calc-result--year">
-            <span class="pw-calc-result-label">Umsatz pro Jahr</span>
-            <span class="pw-calc-result-value"><span data-out="year"><?= $eur($avgRevenue * 12) ?></span>&nbsp;€</span>
-          </div>
-          <p class="pw-calc-note" data-out="badge" aria-live="polite">Genau der Schnitt unserer Partner.</p>
-        </div>
-        <p class="pw-calc-hint" id="pw-calc-hint">Beispielrechnung mit Ø ~<?= $eur($perTour) ?> € Umsatz pro Rundgang. Umsatz, nicht Gewinn. Keine Verdienstgarantie.</p>
-      </div>
+<!-- 4 · DASHBOARD im 3D-Laptop -->
+<section class="dash light" id="dashboard" aria-labelledby="dash-h">
+  <div class="dash__head up">
+    <h2 class="h2" id="dash-h">Dein Business.<br>Ein Dashboard.</h2>
+    <p class="dash__sub">Rechnungen, Kunden und Empfehlungen an einem Ort. Kein Excel-Chaos, keine Zusatzsoftware.</p>
+  </div>
+  <div class="dash__scene">
+    <div class="dev dash__laptop" data-tilt><?= vf_device('laptop',
+      '<div class="scr app" id="dash-panel" role="tabpanel" aria-labelledby="dtab-invoices">'
+      . '<div class="app__nav" aria-hidden="true"><span class="app__brand">' . vf_svg('logo-mark') . 'Partner</span>'
+      . '<span data-nav="invoices" class="is-on">Rechnungen</span><span data-nav="companies">Firmen</span><span data-nav="referrals">Empfehlungen</span><span>Einstellungen</span></div>'
+      . '<div class="app__main">'
+      . '<div class="app__view is-on" data-view="invoices" data-toast-title="Rechnung bezahlt" data-toast-text="Hotel Fördeblick · 790 €">'
+      . '<div class="app__head"><b>Rechnungen</b><span>Oktober 2026</span><em>+ Neue Rechnung</em></div>'
+      . '<div class="app__kpis"><div><small>Umsatz Oktober</small><b>8.560 €</b><i class="pos">+12 % zum Vormonat</i></div><div><small>Bezahlt</small><b>7.870 €</b><i>11 Rechnungen</i></div><div><small>Offen</small><b>690 €</b><i>1 Rechnung</i></div></div>'
+      . '<svg class="app__chart" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 68 C30 64 45 60 70 55 S110 50 130 42 S175 40 195 30 S245 22 300 8 V80 H0Z" fill="rgba(255,255,255,.08)"/><path d="M0 68 C30 64 45 60 70 55 S110 50 130 42 S175 40 195 30 S245 22 300 8" fill="none" stroke="#fff" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>'
+      . '<div class="app__rows"><div><span>RE-2026-041</span><span>Hotel Fördeblick</span><span>790 €</span><i class="ok">Bezahlt</i></div><div><span>RE-2026-040</span><span>Autohaus Nordlicht</span><span>690 €</span><i>Offen</i></div><div><span>RE-2026-039</span><span>Physio am Hafen</span><span>640 €</span><i class="ok">Bezahlt</i></div><div><span>RE-2026-038</span><span>Weingut am Hang</span><span>820 €</span><i class="ok">Bezahlt</i></div></div></div>'
+      . '<div class="app__view" data-view="companies" aria-hidden="true" data-toast-title="Firma angelegt" data-toast-text="Café Hafenblick · Flensburg">'
+      . '<div class="app__head"><b>Firmen</b><span>24 Kunden</span><em>+ Firma anlegen</em></div><div class="app__search">Firmen durchsuchen …</div>'
+      . '<div class="app__rows app__rows--c"><div class="is-new"><span>Café Hafenblick</span><span>Gastronomie</span><span>Flensburg</span><i>Neu</i></div><div><span>Hotel Fördeblick</span><span>Hotel</span><span>Glücksburg</span><i></i></div><div><span>Autohaus Nordlicht</span><span>Autohaus</span><span>Schleswig</span><i></i></div><div><span>Physio am Hafen</span><span>Praxis</span><span>Kiel</span><i></i></div><div><span>Weingut am Hang</span><span>Weingut</span><span>Rheingau</span><i></i></div></div></div>'
+      . '<div class="app__view" data-view="referrals" aria-hidden="true" data-toast-title="Prämie gutgeschrieben" data-toast-text="Mia K. · 1. Verkauf · ' . $eur($demoRefHalf) . ' €">'
+      . '<div class="app__head"><b>Empfehlungen</b><span>2 geworbene Partner</span><em>Partner empfehlen</em></div>'
+      . '<div class="app__kpis app__kpis--two"><div><small>Prämien gesamt</small><b>' . $eur($demoRefTotal) . ' €</b><i class="pos">' . $refPct . ' % der ersten ' . $refSales . ' Verkäufe</i></div><div><small>Geworbene Partner</small><b>2</b><i>1 davon komplett</i></div></div>'
+      . '<div class="app__rows app__rows--c"><div><span>Jonas P.</span><span class="app__steps" aria-label="2 von 2 Verkäufen"><b class="on"></b><b class="on"></b></span><span>' . $eur($demoRefDone) . ' €</span><i class="ok">Abgeschlossen</i></div>'
+      . '<div><span>Mia K.</span><span class="app__steps" aria-label="1 von 2 Verkäufen"><b class="on"></b><b></b></span><span>' . $eur($demoRefHalf) . ' €</span><i>1 von ' . $refSales . '</i></div></div></div>'
+      . '<div class="app__toast" aria-hidden="true"><div><b>Rechnung bezahlt</b><span>Hotel Fördeblick · 790 €</span></div></div>'
+      . '</div></div>', '16 / 10') ?></div>
+  </div>
+  <div class="dash__nav">
+    <div class="dash__tabs" role="tablist" aria-label="Funktionen des Partner-Dashboards">
+      <button class="tab" type="button" role="tab" id="dtab-invoices" aria-controls="dash-panel" aria-selected="true" data-view="invoices"><i></i>Rechnungen schreiben<small>Sehen, was offen und was bezahlt ist.</small></button>
+      <button class="tab" type="button" role="tab" id="dtab-companies" aria-controls="dash-panel" aria-selected="false" tabindex="-1" data-view="companies"><i></i>Firmen anlegen<small>Alle Kunden an einem Ort.</small></button>
+      <button class="tab" type="button" role="tab" id="dtab-referrals" aria-controls="dash-panel" aria-selected="false" tabindex="-1" data-view="referrals"><i></i>Partner empfehlen<small>Prämien immer im Blick.</small></button>
     </div>
-  </section>
+    <p class="dash__cap">Beispielansicht mit Demodaten</p>
+  </div>
+</section>
 
-  <!-- ── DASHBOARD ────────────────────────────────────────── -->
-  <section class="section pw-dash-section" aria-labelledby="pw-dash-title">
-    <div class="container pw-dash-layout">
-      <div class="pw-dash-copy">
-        <p class="section-eyebrow pw-left fade-up">Dein Partner-Dashboard</p>
-        <h2 class="section-title pw-left fade-up delay-1" id="pw-dash-title">Dein Business.<br>Ein Dashboard.</h2>
-        <p class="pw-copy fade-up delay-2">Jeder Partner bekommt sein eigenes Buchhaltungs-Tool. Kein Excel-Chaos, keine Zusatzsoftware. Alles, was du zum Verkaufen und Abrechnen brauchst, an einem Ort.</p>
-
-        <div class="pw-tabs fade-up delay-3" role="tablist" aria-label="Funktionen des Partner-Dashboards" data-pw-tabs>
-          <button type="button" class="pw-tab is-active" role="tab" id="pw-tab-invoices" aria-selected="true" aria-controls="pw-dash-panel" data-view="invoices">
-            <span class="pw-tab-title">Rechnungen schreiben</span>
-            <span class="pw-tab-text"><span>Direkt im Dashboard erstellen und sehen, was offen und was bezahlt ist.</span></span>
-            <span class="pw-tab-progress" aria-hidden="true"><i></i></span>
-          </button>
-          <button type="button" class="pw-tab" role="tab" id="pw-tab-companies" aria-selected="false" aria-controls="pw-dash-panel" data-view="companies" tabindex="-1">
-            <span class="pw-tab-title">Firmen anlegen</span>
-            <span class="pw-tab-text"><span>Alle deine Kunden sauber an einem Ort.</span></span>
-            <span class="pw-tab-progress" aria-hidden="true"><i></i></span>
-          </button>
-          <button type="button" class="pw-tab" role="tab" id="pw-tab-referrals" aria-selected="false" aria-controls="pw-dash-panel" data-view="referrals" tabindex="-1">
-            <span class="pw-tab-title">Partner empfehlen</span>
-            <span class="pw-tab-text"><span>Neue Partner ins Netzwerk bringen und die Prämien im Blick behalten.</span></span>
-            <span class="pw-tab-progress" aria-hidden="true"><i></i></span>
-          </button>
-        </div>
-      </div>
-
-      <div class="pw-dash-stage" data-pw-reveal data-pw-dash>
-        <div class="pw-dash" id="pw-dash-panel" role="tabpanel" aria-labelledby="pw-tab-invoices">
-          <div class="pw-dash-bar" aria-hidden="true"><i></i><i></i><i></i><span>partner.visitfy.de</span></div>
-          <div class="pw-dash-body">
-            <nav class="pw-dash-nav" aria-hidden="true">
-              <span class="pw-dash-brand">
-                <img src="<?= $h($root) ?>assets/img/logo-white.svg" alt="" width="34" height="30">
-                <small>Partner</small>
-              </span>
-              <span data-nav="invoices" class="is-active">Rechnungen</span>
-              <span data-nav="companies">Firmen</span>
-              <span data-nav="referrals">Empfehlungen</span>
-              <span class="pw-dash-nav-muted">Einstellungen</span>
-            </nav>
-
-            <div class="pw-dash-main">
-              <!-- Ansicht: Rechnungen -->
-              <div class="pw-view is-active" data-view="invoices" data-toast-title="Rechnung bezahlt" data-toast-text="Hotel Fördeblick · 790 €">
-                <div class="pw-dash-head"><b>Rechnungen</b><span>Oktober 2026</span><em>+ Neue Rechnung</em></div>
-                <div class="pw-dash-kpis">
-                  <div><small>Umsatz Oktober</small><b>8.560 €</b><em class="up">+12 % zum Vormonat</em></div>
-                  <div><small>Bezahlt</small><b>7.870 €</b><em>11 Rechnungen</em></div>
-                  <div><small>Offen</small><b>690 €</b><em>1 Rechnung</em></div>
-                </div>
-                <div class="pw-dash-chart">
-                  <svg viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true">
-                    <defs><linearGradient id="pwChartFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-                    <path class="pw-chart-area" d="M0 68 C30 64 45 60 70 55 S110 50 130 42 S175 40 195 30 S245 22 300 8 V80 H0Z" fill="url(#pwChartFill)"/>
-                    <path class="pw-chart-line" d="M0 68 C30 64 45 60 70 55 S110 50 130 42 S175 40 195 30 S245 22 300 8" pathLength="1"/>
-                  </svg>
-                </div>
-                <ul class="pw-dash-rows pw-dash-rows--invoices">
-                  <li><span>RE-2026-041</span><span>Hotel Fördeblick</span><span>790 €</span><i class="ok">Bezahlt</i></li>
-                  <li><span>RE-2026-040</span><span>Autohaus Nordlicht</span><span>690 €</span><i>Offen</i></li>
-                  <li><span>RE-2026-039</span><span>Physio am Hafen</span><span>640 €</span><i class="ok">Bezahlt</i></li>
-                  <li><span>RE-2026-038</span><span>Weingut am Hang</span><span>820 €</span><i class="ok">Bezahlt</i></li>
-                </ul>
-              </div>
-
-              <!-- Ansicht: Firmen -->
-              <div class="pw-view" data-view="companies" aria-hidden="true" data-toast-title="Firma angelegt" data-toast-text="Café Hafenblick · Flensburg">
-                <div class="pw-dash-head"><b>Firmen</b><span>24 Kunden</span><em>+ Firma anlegen</em></div>
-                <div class="pw-dash-search">Firmen durchsuchen …</div>
-                <ul class="pw-dash-rows pw-dash-rows--companies">
-                  <li class="is-new"><span>Café Hafenblick</span><span>Gastronomie</span><span>Flensburg</span><i>Neu</i></li>
-                  <li><span>Hotel Fördeblick</span><span>Hotel</span><span>Glücksburg</span><i></i></li>
-                  <li><span>Autohaus Nordlicht</span><span>Autohaus</span><span>Schleswig</span><i></i></li>
-                  <li><span>Physio am Hafen</span><span>Praxis</span><span>Kiel</span><i></i></li>
-                  <li><span>Weingut am Hang</span><span>Weingut</span><span>Rheingau</span><i></i></li>
-                </ul>
-              </div>
-
-              <!-- Ansicht: Empfehlungen -->
-              <div class="pw-view" data-view="referrals" aria-hidden="true" data-toast-title="Prämie gutgeschrieben" data-toast-text="Mia K. · 1. Verkauf · <?= $eur($demoRefHalf) ?> €">
-                <div class="pw-dash-head"><b>Empfehlungen</b><span>2 geworbene Partner</span><em>Partner empfehlen</em></div>
-                <div class="pw-dash-kpis pw-dash-kpis--two">
-                  <div><small>Prämien gesamt</small><b><?= $eur($demoRefTotal) ?> €</b><em class="up"><?= $refPct ?> % der ersten <?= $refSales ?> Verkäufe</em></div>
-                  <div><small>Geworbene Partner</small><b>2</b><em>1 davon komplett</em></div>
-                </div>
-                <ul class="pw-dash-rows pw-dash-rows--refs">
-                  <li>
-                    <span>Jonas P.</span>
-                    <span class="pw-dash-steps" aria-label="2 von 2 Verkäufen"><b class="on"></b><b class="on"></b></span>
-                    <span><?= $eur($demoRefDone) ?> €</span><i class="ok">Abgeschlossen</i>
-                  </li>
-                  <li>
-                    <span>Mia K.</span>
-                    <span class="pw-dash-steps" aria-label="1 von 2 Verkäufen"><b class="on"></b><b></b></span>
-                    <span><?= $eur($demoRefHalf) ?> €</span><i>1 von <?= $refSales ?></i>
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="pw-dash-toast" aria-hidden="true" data-toast>
-          <span class="pw-dash-toast-icon">✓</span>
-          <div><b data-toast-out="title">Rechnung bezahlt</b><small data-toast-out="text">Hotel Fördeblick · 790 €</small></div>
-        </div>
-        <p class="pw-dash-caption">Beispielansicht mit Demodaten</p>
-      </div>
+<!-- 5 · EMPFEHLUNG -->
+<section class="ref" id="empfehlung" aria-labelledby="ref-h">
+  <div class="ref__big up">
+    <p class="ref__pct"><span data-count="<?= $refPct ?>"><?= $refPct ?></span>&nbsp;%</p>
+    <p class="ref__claim">vom Umsatz der ersten <?= $refSales ?> Verkäufe jedes Partners, den du wirbst.</p>
+    <div class="ref__grid" aria-hidden="true"><?php for ($k = 0; $k < 100; $k++) echo $k < $refPct ? '<i class="on" style="--k:' . $k . '"></i>' : '<i></i>'; ?></div>
+  </div>
+  <div class="ref__body up" data-bonus="<?= $h(round($refBonus, 2)) ?>">
+    <h2 class="h2" id="ref-h">Empfiehl Visitfy.<br>Verdien mit.</h2>
+    <table class="ref__table">
+      <caption class="vh">Beispiel: Empfehlungsprämie pro geworbenem Partner</caption>
+      <thead><tr><th scope="col">Posten</th><th scope="col">Umsatz</th><th scope="col">Satz</th><th scope="col">Prämie</th></tr></thead>
+      <tbody>
+<?php for ($s = 1; $s <= $refSales; $s++): ?>
+        <tr><th scope="row"><?= $s ?>. Verkauf<span class="ref__long"> deines geworbenen Partners</span></th><td>~<?= $eur($perTour) ?>&nbsp;€</td><td><?= $refPct ?>&nbsp;%</td><td>~<?= $eur($refPerSale) ?>&nbsp;€</td></tr>
+<?php endfor; ?>
+      </tbody>
+      <tfoot><tr><th scope="row" colspan="3">Deine Prämie pro geworbenem Partner</th><td>≈&nbsp;<?= $eur($refBonus) ?>&nbsp;€</td></tr></tfoot>
+    </table>
+    <div class="ref__step">
+      <span>Bei</span>
+      <span class="stepper"><button type="button" data-step="-1" aria-label="Einen Partner weniger">−</button><output data-o="count" aria-live="polite">3</output><button type="button" data-step="1" aria-label="Einen Partner mehr">+</button></span>
+      <span>geworbenen Partnern</span>
+      <b class="ref__sum">≈&nbsp;<span data-o="sum"><?= $eur(round($refBonus) * 3) ?></span>&nbsp;€</b>
     </div>
-  </section>
-
-  <!-- ── EMPFEHLUNGSPROGRAMM ──────────────────────────────── -->
-  <section class="section pw-ref-section" aria-labelledby="pw-ref-title" data-pw-reveal data-pw-ref-section>
-    <div class="container">
-      <p class="section-eyebrow fade-up">Empfehlungsprogramm</p>
-      <h2 class="section-title fade-up delay-1" id="pw-ref-title">Empfiehl Visitfy.<br>Verdien mit.</h2>
-      <p class="section-sub fade-up delay-2">Du kennst jemanden, der gut verkaufen kann? Bring ihn als Partner ins Netzwerk und verdiene an seinen ersten Verkäufen mit.</p>
-
-      <div class="pw-ref-grid">
-        <div class="pw-ref-hero glass fade-up delay-2">
-          <div class="pw-ref-ring">
-            <svg viewBox="0 0 120 120" aria-hidden="true">
-              <circle cx="60" cy="60" r="52" class="pw-ref-ring-bg"/>
-              <circle cx="60" cy="60" r="52" class="pw-ref-ring-fg" pathLength="100" style="--pct:<?= $refPct ?>" data-ref-ring/>
-            </svg>
-            <span class="pw-ref-pct"><span data-ref-pct data-target="<?= $refPct ?>"><?= $refPct ?></span><small>%</small></span>
-          </div>
-          <p class="pw-ref-claim">vom Umsatz der ersten <?= $refSales ?> Verkäufe jedes Partners, den du wirbst.</p>
-        </div>
-
-        <div class="pw-ledger glass fade-up delay-3" data-pw-ref data-bonus="<?= $h(round($refBonus, 2)) ?>">
-          <div class="pw-ledger-head">
-            <span>Gutschrift Empfehlungsprämie</span>
-            <span class="pw-ledger-tag">Beispiel</span>
-          </div>
-          <table class="pw-ledger-table">
-            <thead>
-              <tr><th scope="col">Posten</th><th scope="col">Umsatz</th><th scope="col">Satz</th><th scope="col">Prämie</th></tr>
-            </thead>
-            <tbody>
-              <?php for ($s = 1; $s <= $refSales; $s++): ?>
-                <tr style="--r:<?= $s ?>">
-                  <th scope="row"><?= $s ?>. Verkauf<span class="pw-ledger-long"> deines geworbenen Partners</span></th>
-                  <td>~<?= $eur($perTour) ?> €</td>
-                  <td><?= $refPct ?> %</td>
-                  <td>~<?= $eur($refPerSale) ?> €</td>
-                </tr>
-              <?php endfor; ?>
-            </tbody>
-            <tfoot>
-              <tr><th scope="row" colspan="3">Deine Prämie pro geworbenem Partner</th><td>≈ <?= $eur($refBonus) ?> €</td></tr>
-            </tfoot>
-          </table>
-
-          <div class="pw-ledger-calc">
-            <span>Bei</span>
-            <div class="pw-stepper">
-              <button type="button" data-step="-1" aria-label="Einen Partner weniger">−</button>
-              <output data-out="count" aria-live="polite">3</output>
-              <button type="button" data-step="1" aria-label="Einen Partner mehr">+</button>
-            </div>
-            <span>geworbenen Partnern</span>
-            <b class="pw-ledger-sum">≈ <span data-out="sum"><?= $eur(round($refBonus) * 3) ?></span> €</b>
-          </div>
-          <p class="pw-ledger-note">Gerechnet mit dem Ø-Umsatz von ~<?= $eur($perTour) ?> € pro Rundgang.</p>
-        </div>
-      </div>
-    </div>
-  </section>
+    <p class="ref__fine">Gerechnet mit dem Ø-Umsatz von ~<?= $eur($perTour) ?>&nbsp;€ pro Rundgang.</p>
+  </div>
+</section>
 
 <?php if ($voices): ?>
-  <!-- ── PARTNERSTIMMEN (partials/partner-testimonials.php) ── -->
-  <section class="section pw-voices" aria-labelledby="pw-voices-title">
-    <div class="container">
-      <div class="pw-voices-head">
-        <p class="section-eyebrow pw-left fade-up">Stimmen aus dem Netzwerk</p>
-        <h2 class="section-title pw-left fade-up delay-1" id="pw-voices-title">Das sagen unsere Partner.</h2>
+<!-- 6 · PARTNERSTIMMEN (partials/partner-testimonials.php) -->
+<section class="voices white" id="stimmen" aria-labelledby="voices-h">
+  <h2 class="h2 up" id="voices-h">Das sagen unsere Partner.</h2>
+  <div class="voices__stage">
+<?php foreach ($voices as $i => $v): [$slug, $file] = $voiceImg($v); $alt = $v['alt'] !== '' ? $v['alt'] : $v['name'] . ', Visitfy-Partner' . ($v['stadt'] !== '' ? ' in ' . $v['stadt'] : ''); ?>
+    <figure class="voice<?= $i === 0 ? ' is-active' : '' ?>" id="voice-<?= $i ?>" role="tabpanel" aria-labelledby="vtab-<?= $i ?>">
+      <?= $v['foto'] === '' ? '' : (vf_has_img('partner/' . $slug, 800)
+          ? vf_pic('partner/' . $slug, [480, 800], ['class' => 'voice__img', 'alt' => $alt, 'sizes' => '(max-width: 760px) 100vw, 36vw', 'w' => 800, 'h' => 1000, 'lqip' => true])
+          : '<img class="voice__img" src="' . $h($root . $v['foto']) . '" alt="' . $h($alt) . '" width="800" height="1000" loading="lazy" decoding="async">') ?>
+      <div class="voice__body">
+        <p class="voice__num"><?= $v['umsatz'] > 0 ? 'ca. ' . $eur($v['umsatz']) . '&nbsp;€' : 'x.xxx&nbsp;€' ?><small>Ø Umsatz pro Monat<a href="#fussnote" aria-label="Hinweis zu den Zahlen">*</a></small></p>
+        <div><blockquote><p>„<?= $h($v['zitat']) ?>“</p></blockquote><figcaption><b><?= $h($v['name']) ?></b><span><?= $h(implode(' · ', array_filter([$v['alter'] > 0 ? $v['alter'] . ' Jahre' : '', $v['seit'], $v['stadt']]))) ?></span></figcaption></div>
       </div>
-
-      <div class="pw-voices-stage fade-up delay-2" data-pw-voices>
-        <div class="pw-voices-panels">
-          <?php foreach ($voices as $i => $v): $on = $i === 0; ?>
-            <figure class="pw-voice<?= $on ? ' is-active' : '' ?><?= $v['platzhalter'] ? ' is-placeholder' : '' ?>" id="pw-voice-<?= $i ?>" role="tabpanel" aria-labelledby="pw-voice-tab-<?= $i ?>">
-              <div class="pw-voice-photo">
-                <?php if ($v['foto'] !== ''): ?>
-                  <img src="<?= $h($root . $v['foto']) ?>" alt="<?= $v['alt'] !== '' ? $h($v['alt']) : $h($v['name']) . ', Visitfy-Partner' . ($v['stadt'] !== '' ? ' in ' . $h($v['stadt']) : '') ?>" width="800" height="1000" loading="lazy" decoding="async">
-                <?php else: ?>
-                  <span class="pw-voice-ph"><?= $voiceSilhouette ?><small>Foto folgt</small></span>
-                <?php endif; ?>
-              </div>
-              <div class="pw-voice-body">
-                <blockquote class="pw-voice-quote"><p>„<?= $h($v['zitat']) ?>“</p></blockquote>
-                <div class="pw-voice-foot">
-                  <figcaption class="pw-voice-meta">
-                    <b><?= $h($v['name']) ?></b>
-                    <span><?= $h(implode(' · ', array_filter([$v['alter'] > 0 ? $v['alter'] . ' Jahre' : '', $v['seit'], $v['stadt']]))) ?></span>
-                  </figcaption>
-                  <p class="pw-voice-figure">
-                    <?php if ($v['umsatz'] > 0): ?>
-                      <span class="pw-voice-num">ca. <span data-voice-num data-target="<?= $v['umsatz'] ?>"><?= $eur($v['umsatz']) ?></span>&nbsp;€</span>
-                    <?php else: ?>
-                      <span class="pw-voice-num">x.xxx&nbsp;€</span>
-                    <?php endif; ?>
-                    <small>Ø Umsatz pro Monat<sup><a href="#pw-footnote" aria-label="Hinweis zu den Zahlen">*</a></sup></small>
-                  </p>
-                </div>
-              </div>
-            </figure>
-          <?php endforeach; ?>
-        </div>
-
-        <div class="pw-voices-nav">
-          <div class="pw-voices-tabs" role="tablist" aria-label="Partnerstimmen" data-pw-voice-tabs style="--pw-voice-n:<?= count($voices) ?>">
-            <?php foreach ($voices as $i => $v): $on = $i === 0; ?>
-              <button type="button" class="pw-voice-tab<?= $on ? ' is-active' : '' ?>" role="tab" id="pw-voice-tab-<?= $i ?>" aria-controls="pw-voice-<?= $i ?>" aria-selected="<?= $on ? 'true' : 'false' ?>"<?= $on ? '' : ' tabindex="-1"' ?> aria-label="<?= $h(implode(', ', array_filter([$v['name'], $v['stadt']]))) ?>">
-                <span class="pw-voice-tab-progress" aria-hidden="true"></span>
-                <span class="pw-voice-thumb" aria-hidden="true">
-                  <?php if ($v['foto'] !== ''): ?><img src="<?= $h($root . ($v['thumb'] !== '' ? $v['thumb'] : $v['foto'])) ?>" alt="" width="72" height="72" loading="lazy" decoding="async"><?php else: ?><?= $voiceSilhouette ?><?php endif; ?>
-                </span>
-                <span class="pw-voice-tab-label" aria-hidden="true"><?= $h($v['stadt'] !== '' ? $v['stadt'] : strtok($v['name'], ' ')) ?></span>
-              </button>
-            <?php endforeach; ?>
-          </div>
-        </div>
-      </div>
-
-      <p class="pw-voices-note">
-        <?php if ($voicesReal === count($voices)): ?>
-          Echte Partner, eigene Angaben: Zitate und Umsätze stammen von den Partnern selbst und sind gerundet. Umsatz, nicht Gewinn.
-        <?php else: ?>
-          Vorschau mit Platzhaltern. Live erscheinen nur Partnerstimmen, die in partials/partner-testimonials.php freigegeben sind.
-        <?php endif; ?>
-      </p>
-    </div>
-  </section>
+    </figure>
+<?php endforeach; ?>
+  </div>
+  <div class="voices__tabs" role="tablist" aria-label="Partnerstimmen">
+<?php foreach ($voices as $i => $v): [$slug] = $voiceImg($v); $thumb = is_file(__DIR__ . '/../assets/img/v4/partner/' . $slug . '-thumb.webp') ? vf_asset('assets/img/v4/partner/' . $slug . '-thumb.webp') : $root . ($v['thumb'] !== '' ? $v['thumb'] : $v['foto']); ?>
+    <button class="tab vtab" type="button" role="tab" id="vtab-<?= $i ?>" aria-controls="voice-<?= $i ?>" aria-selected="<?= $i === 0 ? 'true' : 'false' ?>"<?= $i === 0 ? '' : ' tabindex="-1"' ?> aria-label="<?= $h(implode(', ', array_filter([$v['name'], $v['stadt']]))) ?>"><i></i><?php if ($v['foto'] !== ''): ?><img src="<?= $h($thumb) ?>" alt="" width="120" height="120" loading="lazy" decoding="async"><?php endif; ?><span aria-hidden="true"><?= $h($v['stadt'] !== '' ? $v['stadt'] : strtok($v['name'], ' ')) ?></span></button>
+<?php endforeach; ?>
+  </div>
+  <p class="voices__note"><?= $voicesReal === count($voices) ? 'Echte Partner, eigene Angaben: Zitate und Umsätze stammen von den Partnern selbst und sind gerundet. Umsatz, nicht Gewinn.' : 'Vorschau mit Platzhaltern. Live erscheinen nur Partnerstimmen, die in partials/partner-testimonials.php freigegeben sind.' ?></p>
+</section>
 <?php endif; ?>
 
-  <!-- ── WARUM VISITFY (Texte aus dem Admin) ──────────────── -->
-  <section class="section pw-model" aria-labelledby="partner-proof-heading">
-    <div class="container">
-      <div class="pw-model-head">
-        <p class="section-eyebrow pw-left fade-up"><?= $c('proof_eyebrow', 'Warum Visitfy') ?></p>
-        <h2 class="section-title pw-left fade-up delay-1" id="partner-proof-heading"><?= $c('proof_title', 'Was du von uns bekommst.') ?></h2>
-        <p class="pw-copy fade-up delay-2"><?= $c('proof_sub', 'Ein funktionierendes System, ein klarer Markt und direkte Unterstützung.') ?></p>
-      </div>
+<!-- 7 · WARUM VISITFY (Texte aus dem Admin) -->
+<section class="why light" aria-labelledby="partner-proof-heading">
+  <h2 class="h2 up" id="partner-proof-heading">Was du von uns bekommst.</h2>
+  <ul class="why__list up">
+    <li><h3><?= $c('card_1_title', 'Funktionierendes System') ?></h3><p>Getestet, verfeinert, wiederholt. Du startest mit dem, was wirkt.</p></li>
+    <li><h3><?= $c('card_2_title', 'Geringes Startkapital') ?></h3><p>Kein Büro, kein Lager, keine teure Ausstattung.</p></li>
+    <li><h3><?= $c('card_3_title', 'Nicht allein. Nie.') ?></h3><p>Fragen gehen direkt an uns. Persönlich, ohne Ticketsystem.</p></li>
+  </ul>
+</section>
 
-      <ul class="pw-model-list" data-pw-reveal>
-        <li class="pw-model-row" style="--r:0">
-          <h3><?= $c('card_1_title', 'Funktionierendes System') ?></h3>
-          <p><?= $c('card_1_text', 'Wir haben’s getestet. Verfeinert. Wiederholt. Was du bekommst, ist nicht neu – sondern durchdacht, schlank und wirksam.') ?></p>
-        </li>
-        <li class="pw-model-row" style="--r:1">
-          <h3><?= $c('card_2_title', 'Geringes Startkapital') ?></h3>
-          <p><?= $c('card_2_text', 'Du brauchst kein Büro, kein Lager und keine teure Ausstattung. Starte smart – mit einem klaren Plan und wenig Risiko. Was zählt: dein Einsatz und dein Wille, wirklich loszulegen.') ?></p>
-        </li>
-        <li class="pw-model-row" style="--r:2">
-          <h3><?= $c('card_3_title', 'Nicht allein. Nie.') ?></h3>
-          <p><?= $c('card_3_text', 'Bei Fragen rufst du nicht irgendwo an – sondern direkt bei uns. Du bekommst echten Support, kein Ticketsystem. Persönlich. Ehrlich. Schnell.') ?></p>
-        </li>
-      </ul>
-    </div>
-  </section>
+<!-- 8 · FAQ (identisch mit FAQPage-Schema) -->
+<section class="faq white" id="faq" aria-labelledby="pw-faq-title">
+  <h2 class="h2 up" id="pw-faq-title">Alles zur Partnerschaft</h2>
+  <div class="faq__list">
+<?php foreach ($faq as $f): ?>
+    <details><summary><?= $h($f['q']) ?><i aria-hidden="true"></i></summary><div class="faq__a"><p><?= $h($f['a']) ?></p></div></details>
+<?php endforeach; ?>
+  </div>
+</section>
 
-  <!-- ── FAQ (identisch mit FAQPage-Schema) ───────────────── -->
-  <section class="section pw-faq-section" id="partner-faq" aria-labelledby="pw-faq-title">
-    <div class="container">
-      <p class="section-eyebrow fade-up">Häufige Fragen</p>
-      <h2 class="section-title fade-up delay-1" id="pw-faq-title">Alles zur Visitfy-Partnerschaft</h2>
-      <div class="faq-list fade-up delay-2">
-        <?php foreach ($faq as $i => $f): ?>
-          <div class="faq-item">
-            <button class="faq-question" aria-expanded="false" aria-controls="pw-faq-a<?= $i ?>" id="pw-faq-q<?= $i ?>">
-              <?= $h($f['q']) ?>
-              <span class="faq-arrow" aria-hidden="true">▼</span>
-            </button>
-            <div class="faq-answer" role="region" id="pw-faq-a<?= $i ?>" aria-labelledby="pw-faq-q<?= $i ?>">
-              <div class="faq-answer-inner"><p><?= $h($f['a']) ?></p></div>
-            </div>
-          </div>
-        <?php endforeach; ?>
-      </div>
-    </div>
-  </section>
-
-  <!-- ── FORMULAR ─────────────────────────────────────────── -->
-  <section class="section partner-form-section" id="partner-form" aria-labelledby="partner-form-heading">
-    <div class="container">
-      <div class="pw-form-layout">
-        <div class="pw-form-intro">
-          <p class="section-eyebrow pw-left fade-up"><?= $c('form_eyebrow', 'Jetzt Partner werden') ?></p>
-          <h2 class="section-title pw-left fade-up delay-1" id="partner-form-heading"><?= $c('form_title', 'Lass uns sprechen.') ?></h2>
-          <p class="pw-copy fade-up delay-2"><?= $c('fit_text', 'Du bist zuverlässig, kommunikativ und willst dir was Eigenes aufbauen? Dann bist du hier richtig. Fülle jetzt das kurze Formular aus – wir melden uns persönlich bei dir.') ?></p>
-          <p class="pw-form-note fade-up delay-3"><?= $c('fit_note', 'Unverbindlich. Ohne Risiko. Nur echtes Interesse zählt.') ?></p>
-        </div>
-
-        <div class="contact-form-box fade-up delay-2">
-          <form method="post" action="<?= $h($root) ?>pages/partner-handler.php" data-ajax novalidate>
-            <!-- Honeypot -->
-            <div class="form-honeypot" aria-hidden="true">
-              <label for="hp_website">Website</label>
-              <input type="text" id="hp_website" name="hp_website" tabindex="-1" autocomplete="off">
-            </div>
-            <input type="hidden" name="ft" value="<?= $h(visitfy_formguard_token('partner')) ?>">
-
-            <div class="form-row">
-              <div class="form-group">
-                <label for="p_name"><?= $c('form_name_label', 'Name *') ?></label>
-                <input type="text" id="p_name" name="name" required autocomplete="name" maxlength="120" placeholder="<?= $c('form_name_placeholder', 'Max Mustermann') ?>">
-              </div>
-              <div class="form-group">
-                <label for="p_email"><?= $c('form_email_label', 'E-Mail *') ?></label>
-                <input type="email" id="p_email" name="email" required autocomplete="email" maxlength="200" placeholder="<?= $c('form_email_placeholder', 'name@beispiel.de') ?>">
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="p_stadt">Stadt / Region *</label>
-              <input type="text" id="p_stadt" name="stadt" required autocomplete="address-level2" maxlength="120" placeholder="z. B. München">
-            </div>
-
-            <div class="form-group">
-              <label for="p_nachricht">Nachricht <span class="pw-optional">(optional)</span></label>
-              <textarea id="p_nachricht" name="nachricht" rows="4" maxlength="3000" placeholder="Warum möchtest du Partner werden? Ein, zwei Sätze reichen."></textarea>
-            </div>
-
-            <div class="form-check">
-              <input type="checkbox" id="p_dsgvo" name="dsgvo" required>
-              <label for="p_dsgvo">
-                <?= $c('form_privacy_prefix', 'Ich habe die') ?>
-                <a href="<?= $h(visitfy_page_url('datenschutz')) ?>"><?= $c('form_privacy_link', 'Datenschutzerklärung') ?></a>
-                <?= $c('form_privacy_suffix', 'gelesen und bin mit der Verarbeitung meiner Daten zur Bearbeitung meiner Anfrage einverstanden. *') ?>
-              </label>
-            </div>
-
-            <?= visitfy_turnstile_widget() ?>
-            <button type="submit" class="btn btn-primary js-btnfx-partner" style="width:100%"><?= $c('form_submit_text', 'Jetzt Partner werden') ?></button>
-            <div class="form-status" role="alert"></div>
-          </form>
-        </div>
-      </div>
-
-      <p class="pw-footnote" id="pw-footnote">
-        * Durchschnittswerte aller <?= $partners ?> aktiven Visitfy-Partner, Stand <?= $h($net['stand']) ?>.
-        Angegeben ist Umsatz, nicht Gewinn. Einzelne Partner liegen darüber oder darunter;
-        das Ergebnis hängt von persönlichem Einsatz und Region ab. Keine Verdienstgarantie.
-        <?php if ($voicesReal > 0): ?>Umsätze in den Partnerstimmen: eigene Angaben der jeweiligen Partner, gerundet.<?php endif; ?>
-      </p>
-    </div>
-  </section>
+<!-- 9 · FORMULAR -->
+<section class="contact" id="partner-form" aria-labelledby="partner-form-heading">
+  <div class="up">
+    <h2 class="h2" id="partner-form-heading"><?= $c('form_title', 'Lass uns sprechen.') ?></h2>
+    <p class="contact__sub">Zuverlässig, kommunikativ und Lust auf etwas Eigenes? Dann melde dich. Wir rufen persönlich zurück.</p>
+    <p class="contact__direct"><a href="tel:+4915206955260">+49 1520 6955260</a><a href="mailto:info@visitfy.de">info@visitfy.de</a></p>
+  </div>
+  <form class="form up" action="<?= $h($root) ?>pages/partner-handler.php" method="post" data-ajax data-ok="Danke! Wir melden uns persönlich bei dir." novalidate>
+    <div class="hp" aria-hidden="true"><label for="hp_website">Website</label><input type="text" id="hp_website" name="hp_website" tabindex="-1" autocomplete="off"></div>
+    <input type="hidden" name="ft" value="<?= $h(visitfy_formguard_token('partner')) ?>">
+    <label class="field"><span>Name</span><input name="name" autocomplete="name" maxlength="120" required></label>
+    <label class="field"><span>E-Mail</span><input type="email" name="email" autocomplete="email" maxlength="200" required></label>
+    <label class="field field--wide"><span>Stadt oder Region</span><input name="stadt" id="p-stadt" autocomplete="address-level2" maxlength="120" placeholder="z. B. München" required></label>
+    <label class="field field--wide"><span>Nachricht <em>optional</em></span><textarea name="nachricht" rows="2" maxlength="3000"></textarea></label>
+    <label class="check"><input type="checkbox" name="dsgvo" value="1" required><span>Ich habe die <a href="<?= $h(visitfy_page_url('datenschutz')) ?>">Datenschutzhinweise</a> gelesen und bin mit der Verarbeitung meiner Angaben zur Bearbeitung der Anfrage einverstanden.</span></label>
+    <?= visitfy_turnstile_widget() ?>
+    <button class="btn" type="submit"><?= $c('form_submit_text', 'Jetzt Partner werden') ?></button>
+    <p class="form__msg" role="status" hidden></p>
+  </form>
+  <p class="fine" id="fussnote">* Durchschnittswerte aller <?= $partners ?> aktiven Visitfy-Partner, Stand <?= $h($net['stand']) ?>. Angegeben ist Umsatz, nicht Gewinn. Einzelne Partner liegen darüber oder darunter; das Ergebnis hängt von persönlichem Einsatz und Region ab. Keine Verdienstgarantie.<?php if ($voicesReal > 0): ?> Umsätze in den Partnerstimmen: eigene Angaben der jeweiligen Partner, gerundet.<?php endif; ?></p>
+</section>
 
 </main>
 
