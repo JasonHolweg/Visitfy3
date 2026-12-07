@@ -25,7 +25,7 @@ NEVER_DEPLOY = {
     'pages/impressum.php', 'pages/datenschutz.php',
     'config.mail.php', 'config.admin.php', 'config.turnstile.php', 'config.crm.php',
 }
-NEVER_DEPLOY_SUFFIX = ('.md',)
+NEVER_DEPLOY_SUFFIX = ('.md', '.py')
 
 
 def sha(data):

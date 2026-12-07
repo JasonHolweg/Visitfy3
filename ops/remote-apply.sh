@@ -157,20 +157,29 @@ check() { # name pfad erwarteter_code [muster|ziel-pfad] [browser]
 }
 
 echo "→ Prüfe die Seite $VIA …"
-check "Startseite"            "/"                  200 'application/ld+json'
-check "Partner werden"        "/partner-werden"    200 'pw-hero'
-check "Kontakt"               "/kontakt"           200 '<form'
+check "Startseite"            "/"                  200 'assets/css/site.css'
+check "Partner werden"        "/partner-werden"    200 'ph__num'
+check "Kontakt"               "/kontakt"           200 'name="ft"'
 check "FAQ"                   "/faq"               200 'FAQPage'
 check "Über uns"              "/ueber-uns"         200 '<h1'
 check "Impressum"             "/impressum"         200 '<h1'
 check "Datenschutz"           "/datenschutz"       200 '<h1'
 check "Sitemap"               "/sitemap.xml"       200 '<urlset'
 check "KI-Faktenblatt"        "/llms.txt"          200 '# Visitfy'
-check "CSS"                   "/assets/css/style.css" 200
+check "CSS"                   "/assets/css/site.css" 200
 check "Alte FAQ-Adresse"      "/pages/faq.php"     301 "/faq"
 check "Alte Partner-Adresse"  "/pages/partner.php" 301 "/partner-werden"
 check "Nicht vorhandene Seite" "/gibt-es-nicht-$TS" 404
 check "Statistik-Testaufruf"  "/?__deploy=check"   200 'application/ld+json' browser
+
+# Anfrageformular: Handler muss JSON liefern (POST ohne Formular-Token → Fehlermeldung, es wird nichts versendet)
+kbody="$(curl -s "${CURL_OPTS[@]}" --max-time 20 -A "$BROWSER_UA" -H 'Accept: application/json' -X POST --data 'name=Deploy-Check' "$BASE/kontakt" 2>/dev/null || true)"
+if [[ "$kbody" == *'"ok":false'* ]]; then
+  green "  ✓ Anfrageformular: antwortet mit JSON"
+else
+  red "  ✗ Anfrageformular: keine JSON-Antwort ($(printf '%s' "$kbody" | head -c 120))"
+  fails=$((fails+1))
+fi
 
 if [ "$fails" -gt 0 ]; then
   red "✗ $fails Prüfung(en) fehlgeschlagen."

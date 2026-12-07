@@ -246,7 +246,7 @@ if (is_file($contentFile)) {
     }
 }
 
-/* ── 6) Datenschutz: Hinweis zum Spam-Schutz des Partner-Formulars (partials/formguard.php), einmalig ── */
+/* ── 6) Datenschutz: Hinweis zum Spam-Schutz der Formulare (partials/formguard.php), einmalig ── */
 if (is_file($dsFile)) {
     $ds = (string)file_get_contents($dsFile);
     if (strpos($ds, 'Schutz vor Missbrauch') === false) {
@@ -261,15 +261,26 @@ if (is_file($dsFile)) {
             out('pages/datenschutz.php: Abschnitt 3.3/4 nicht gefunden – Hinweis zum Spam-Schutz bitte von Hand ergänzen');
         } else {
             $block = "<p>\n"
-                . "          Zum Schutz vor Missbrauch (Spam) speichert unser Server beim Absenden des Partner-Formulars einen\n"
+                . "          Zum Schutz vor Missbrauch (Spam) speichert unser Server beim Absenden eines Formulars (Anfrage oder Partner-Bewerbung) einen\n"
                 . "          nicht umkehrbaren Kurzwert Ihrer IP-Adresse, um mehr als drei Anfragen pro Stunde vom selben\n"
                 . "          Absender zu verhindern. Der Kurzwert wird nach etwa einer Stunde gelöscht.\n"
                 . "          Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an der Abwehr von Missbrauch).\n"
                 . "        </p>\n\n        ";
             $ds = str_replace($anchor, $block . $anchor, $ds);
             file_put_contents($dsFile, $ds, LOCK_EX);
-            out('pages/datenschutz.php: Hinweis zum Spam-Schutz des Partner-Formulars ergänzt');
+            out('pages/datenschutz.php: Hinweis zum Spam-Schutz der Formulare ergänzt');
         }
+    }
+}
+
+/* ── 6b) Design 2026: das Anfrageformular nutzt denselben Schutz → Hinweis gilt für beide Formulare ── */
+if (is_file($dsFile)) {
+    $ds = (string)file_get_contents($dsFile);
+    $from = 'beim Absenden des Partner-Formulars einen';
+    if (substr_count($ds, $from) === 1) {
+        $ds = str_replace($from, 'beim Absenden eines Formulars (Anfrage oder Partner-Bewerbung) einen', $ds);
+        file_put_contents($dsFile, $ds, LOCK_EX);
+        out('pages/datenschutz.php: Hinweis zum Spam-Schutz gilt jetzt für Anfrage- und Partner-Formular');
     }
 }
 
