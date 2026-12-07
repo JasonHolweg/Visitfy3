@@ -1,6 +1,6 @@
 # Handover – Visitfy3
 
-Stand: 2026-10-17 · Branch: `seo/phase-0` – enthält den kompletten Live-Stand vom 17.10.2026 (Phasen 17–23 vom Server übernommen) plus Phasen 24–28
+Stand: 2026-12-07 · Branch: `redesign/v4` (Design 2026, Phase 29) auf Basis von `seo/phase-0` (`e018b8b`, Live-Stand bis Phase 28)
 
 ## Deploy
 
@@ -177,6 +177,16 @@ Stand: 2026-10-17 · Branch: `seo/phase-0` – enthält den kompletten Live-Stan
   - [x] 28l Cloudflare berücksichtigt: visitfy.de läuft über Cloudflare → SSH nur direkt mit der Server-IP (`ops/visitfy-ssh.sh`, fragt einmal nach und merkt sie in `~/scratch/.visitfy-ssh`); Live-Prüfung im Deploy direkt am Server (an Cloudflare-Cache/Bot-Schutz vorbei), Blick von außen nur als Hinweis; Statistik nimmt die echte Besucher-IP (`CF-Connecting-IP`) für den Tages-Hash
   - [x] 28m Phase 0 live seit 17.10.2026; Datenschutzerklärung Abschnitt 3.3 „Reichweitenmessung ohne Cookies“ per `patch-data.php`
 
+- [x] **Phase 29 – Design 2026 („v4“, Branch `redesign/v4`)**
+  - [x] 29a Neues Design für alle Seiten: schwarz/weiß, randlos bis 2560 px und auf dem Handy, keine Karten, Pillen, Emojis oder Textwände; echte CSS-3D-Geräte wie auf jasonholweg.de (`vf_device()` in `partials/ui.php`); ein Stylesheet `assets/css/site.css`, ein Script `assets/js/site.js`, Hero-Animation `assets/js/hero.js` (inline in `index.php`). `style.css`, `main.js`, `intro.js`, `partner.js` aus dem Repo entfernt (liegen live noch, ungenutzt); GSAP und Intro entfallen
+  - [x] 29b Startseite: Rundgang-Foto wird beim Scrollen zum Laptop, Handy und Tablet kommen dazu; Kundenlogos groß; Ergebnisse mit Kundenstimmen direkt darunter; randlose Live-Rundgänge mit Umschaltern (Matterport lädt erst per Klick); Foto→Rundgang-Vergleich; „Da, wo Kunden suchen“ (Website + Google Maps); Ablauf mit Teamfoto; Partner-Teaser mit Punktekarte; FAQ; Anfrageformular
+  - [x] 29c Partnerseite: Ø-Umsatz + Punktekarte (`partials/germany-dots.php`), freie Bundesländer, Rechner, Dashboard im 3D-Laptop, Empfehlung als 100-Felder-Raster mit Rechner, Partnerstimmen, FAQ, Formular. Über uns, FAQ, Kontakt, 404 und die Rechtsseiten im selben Stil
+  - [x] 29d Ladezeit: Bilder als AVIF + WebP in mehreren Breiten (`assets/img/v4/`, erzeugt mit `tools/v4-images.py`), `<picture>` mit `srcset`/`sizes`, unscharfe Mini-Vorschau (LQIP) bis das Bild da ist, Hero-Bild per Preload mit hoher Priorität, alles darunter lazy, Schrift (3 Schnitte) vorgeladen. Erster Aufruf der Startseite ≈ 360 KB (unkomprimiert gemessen), Unterseiten ≈ 150 KB; vorher mehrere MB (PNG-Mockups, Teamfoto 1,3 MB). Teamfoto optimiert nur, solange es das bekannte Original ist (`vf_team_pic()`), sonst wird das Original gezeigt. Neue Partner- oder Rundgangsbilder: `python3 tools/v4-images.py …` (ohne v4-Bild: Original bzw. Matterport-Vorschaubild)
+  - [x] 29e Fehler behoben: Das Anfrageformular der Startseite scheiterte bisher immer („Ungültige Anfrage“ – ihm fehlte das Sitzungs-Token von `pages/kontakt.php`). `kontakt.php` nutzt jetzt `partials/formguard.php` wie das Partnerformular (Token, 3-s-Sperre, 3 Anfragen/Stunde, Link-Spam), antwortet mit JSON (mit JavaScript) oder mit der Seite samt Meldung (ohne); Nachricht optional; keine PHP-Sitzung mehr
+  - [x] 29f Kennzahl „Rundgänge gesamt“ (`vf_tours_count()`): nur der KPI-Eintrag mit reiner Zahl, nicht der Lieferzeit-Eintrag
+  - [x] 29g Datenschutz: Spam-Schutz-Hinweis gilt für Anfrage- und Partnerformular (`patch-data.php` 6/6b). Admin-Codeeditor zeigt `site.css`, `site.js`, `hero.js`. Deploy-Prüfung auf neue Marker (`site.css`, `ph__num`, Formular-Token) und JSON-Antwort des Anfrageformulars. `.htaccess`: MIME-Typen für AVIF/WebP/WOFF2. `.py` wird nie deployt
+  - [x] 29h Im Design 2026 ungenutzte Admin-Felder: `hero.*`, `intro.*` + `script-config.json`, `mockup*`, `marquee.*`, `vergleich.*`, `warum360.*`, `tours_text.*`, `ablauf.*`, `final_cta.*`, `button_fx.*`, `cases.*` außer `items[].stat1_*`, `testimonials.*` außer `items[].text`/`author`, `kontakt_text.*` außer `email`, `about.panel_badge`/`difference_title`/`perfection_*`, `team.eyebrow`/`title`, `partner.*` außer `card_1-3_title`, `form_title`, `form_submit_text`. Genutzt: `seo.*`, `kpi.items` (nur Rundgänge gesamt), `faq.items`, `about.eyebrow`/`title`/`paragraph_1`/`features*`, `team.kristian_*`, `footer.*`, `tours.json`
+
 ## SEO/GEO-Plan (Stand 17.10.2026)
 
 - [ ] Phase 0 live: Sitemap in Google Search Console einreichen, Bing Webmaster Tools (Import aus GSC), Datenschutz-Absatz zur Statistik; in Cloudflare prüfen, dass KI-Crawler nicht blockiert werden (Sicherheit → Bots / KI-Crawler-Steuerung) – sonst sind robots.txt-Freigaben und llms.txt wirkungslos
@@ -192,6 +202,9 @@ Stand: 2026-10-17 · Branch: `seo/phase-0` – enthält den kompletten Live-Stan
 
 ## Offen / Roadmap
 
+- [ ] Design 2026 live: Ergebnis-Prozente (+35 % usw. aus Admin › Case Studies) belegen oder ersetzen; Teamfoto trägt unten rechts noch das Gemini-Zeichen
+- [ ] Datenschutz Abschnitt 5 nennt „System-Font-Stack“, Inter liegt seit 28g lokal auf dem Server (keine Drittanbieter) → Satz anpassen
+- [ ] Cookie-Hinweis: Text „Für die beste Nutzererfahrung …“ passt nicht – das einzige Cookie ist die Einwilligung, Anfragen im Admin zu speichern; Hinweis umformulieren oder streichen
 - [ ] Visuelles QA des Apple-Refactors live (Hero ≥1024 px, Nav-Blur, Partikel-Dichte, Mobile)
 - [ ] FPS-Throttling in Partikel-Render-Loop (falls < 50 fps auf schwachen Geräten)
 - [ ] Critical CSS inline für above-the-fold (Hero+Nav)
