@@ -207,6 +207,36 @@ if (!function_exists('vf_e')) {
             . '<g class="map__on">' . $on . '</g><g class="map__open">' . $open . '</g>';
     }
 
+    /**
+     * Die Partnerkarte mit Ortsnamen – dieselbe auf der Startseite und auf „Partner werden“.
+     * Beschriftet wird nur eine Auswahl, damit sich nichts überlappt (r = Name rechts vom Punkt, l = links).
+     */
+    function vf_partner_map(array $net): string
+    {
+        $w = 560;
+        $h = 760;
+        $labelsOn = ['Flensburg' => 'r', 'Kiel' => 'r', 'Hamburg' => 'r', 'Hannover' => 'r', 'Osnabrück' => 'l', 'Berlin-Neukölln' => 'r', 'Hanau' => 'r'];
+        $labelsOpen = ['München' => 'r', 'Nürnberg' => 'r', 'Regensburg' => 'r', 'Karlsruhe' => 'l', 'Freiburg' => 'l'];
+        $label = static function (array $p, int $i, string $side, bool $open) use ($w, $h): string {
+            $name = str_starts_with($p['name'], 'Berlin') ? 'Berlin' : $p['name'];
+            return '<span class="pmap__l' . ($open ? ' pmap__l--open' : '') . ($side === 'l' ? ' pmap__l--left' : '') . '" style="left:'
+                . round($p['x'] / $w * 100, 2) . '%;top:' . round($p['y'] / $h * 100, 2) . '%;--i:' . $i . '">' . vf_e($name) . '</span>';
+        };
+        $active = array_values($net['active'] ?? []);
+        $open = array_values($net['open'] ?? []);
+        $south = $active ? array_reduce($active, static fn($a, $b) => ($a === null || $b['y'] > $a['y']) && isset($labelsOn[$b['name']]) ? $b : $a) : null;
+        $aria = 'Deutschlandkarte mit ' . (int)($net['stats']['partners'] ?? count($active)) . ' Visitfy-Partnern'
+            . ($south ? ' von Flensburg bis ' . $south['name'] : '') . '. Freie Regionen unter anderem in ' . vf_list_de(array_column($open, 'name')) . '.';
+        $out = '<div class="pmap" role="img" aria-label="' . vf_e($aria) . '"><svg class="map" viewBox="0 0 ' . $w . ' ' . $h . '" aria-hidden="true" focusable="false">' . vf_dots_map($net) . '</svg>';
+        foreach ($active as $i => $p) {
+            if (isset($labelsOn[$p['name']])) $out .= $label($p, $i, $labelsOn[$p['name']], false);
+        }
+        foreach ($open as $i => $p) {
+            if (isset($labelsOpen[$p['name']])) $out .= $label($p, $i, $labelsOpen[$p['name']], true);
+        }
+        return $out . '</div>';
+    }
+
     /** Matterport-Modell-ID aus einer Show-URL. */
     function vf_matterport_id(string $url): string
     {

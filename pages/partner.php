@@ -177,14 +177,6 @@ $jsonLd = [[
 ]];
 
 
-/* Karte: beschriftete Orte (Rest ohne Namen, damit sich nichts überlappt); l = Name links vom Punkt */
-$labelsOn = ['Flensburg' => 'r', 'Kiel' => 'r', 'Hamburg' => 'r', 'Hannover' => 'r', 'Osnabrück' => 'l', 'Berlin-Neukölln' => 'r', 'Hanau' => 'r'];
-$labelsOpen = ['München' => 'r', 'Nürnberg' => 'r', 'Regensburg' => 'r', 'Karlsruhe' => 'l', 'Freiburg' => 'l'];
-$mapLabel = static function (array $p, int $i, string $side, bool $open) use ($mapW, $mapH): string {
-    $name = str_starts_with($p['name'], 'Berlin') ? 'Berlin' : $p['name'];
-    return '<span class="pmap__l' . ($open ? ' pmap__l--open' : '') . ($side === 'l' ? ' pmap__l--left' : '') . '" style="left:'
-        . round($p['x'] / $mapW * 100, 2) . '%;top:' . round($p['y'] / $mapH * 100, 2) . '%;--i:' . $i . '">' . vf_e($name) . '</span>';
-};
 $voiceImg = static function (array $v): array {
     $file = strtok($v['foto'], '?');
     return [pathinfo((string)$file, PATHINFO_FILENAME), $file];
@@ -216,10 +208,7 @@ require __DIR__ . '/../partials/header.php';
     </dl>
   </div>
   <figure class="ph__map" id="pw-map">
-    <div class="pmap" role="img" aria-label="Deutschlandkarte mit <?= $partners ?> Visitfy-Partnern von Flensburg bis Hanau. Freie Regionen unter anderem in <?= $h($listDe($openNames)) ?>."><svg class="map" viewBox="<?= $h($map['viewbox']) ?>" aria-hidden="true" focusable="false"><?= vf_dots_map($net) ?></svg><?php
-      foreach ($net['active'] as $i => $p) { if (isset($labelsOn[$p['name']])) echo $mapLabel($p, $i, $labelsOn[$p['name']], false); }
-      foreach ($net['open'] as $i => $p) { if (isset($labelsOpen[$p['name']])) echo $mapLabel($p, $i, $labelsOpen[$p['name']], true); }
-    ?></div>
+    <?= vf_partner_map($net) ?>
     <figcaption class="map__legend"><span>Partner</span><span>frei</span></figcaption>
   </figure>
 </section>

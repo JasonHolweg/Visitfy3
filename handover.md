@@ -201,6 +201,7 @@ Stand: 2026-12-07 · Branch: `redesign/v4` (Design 2026, Phasen 29–30); Phase 
   - [x] 31c Partner: Stuttgart nicht mehr aktiv (auf der Karte als freier Punkt), 12 Partner in 7 Bundesländern, Baden-Württemberg zählt als frei; Vorschaubild `assets/img/og/partner.jpg` neu erzeugt
   - [x] 31d `assets/js/hero.js` zeichnet jetzt jede Form in `[data-orb="sphere|cube"]` (Gradzahl in `[data-orb-deg]`); Über uns: Hero wie die Startseite mit sich drehendem Würfel aus Punkten (ein Raum), Kristian in eigener Section `.about-who` darunter
   - [x] 31e Datenschutz Abschnitt 1 „Verantwortlicher“: Platzhalter durch Name, Anschrift, Telefon und E-Mail ersetzt – `patch-data.php` Schritt 7 liest sie auf dem Server aus `pages/impressum.php` (stehen nicht im Repo)
+  - [x] 31f Eine Partnerkarte für Startseite und „Partner werden“: `vf_partner_map()` in `partials/ui.php` (Punkte + Ortsnamen); beschriftete Orte dort pflegen
 
 ## SEO/GEO-Plan (Stand 17.10.2026)
 

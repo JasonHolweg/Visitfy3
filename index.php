@@ -282,7 +282,7 @@ require __DIR__ . '/partials/header.php';
     <a class="btn" href="<?= vf_e(visitfy_page_url('partner')) ?>">Partner werden</a>
   </div>
   <figure class="up">
-    <svg class="map" viewBox="0 0 560 760" role="img" aria-label="Deutschlandkarte mit <?= (int)$net['stats']['partners'] ?> Partnerstandorten von Flensburg bis Hanau und freien Regionen im Süden"><?= vf_dots_map($net) ?><text x="239" y="46.6">Flensburg</text></svg>
+    <?= vf_partner_map($net) ?>
     <figcaption class="map__legend"><span>Partner</span><span>frei</span></figcaption>
   </figure>
 </section>
