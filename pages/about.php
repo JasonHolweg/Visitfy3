@@ -66,12 +66,22 @@ require __DIR__ . '/../partials/header.php';
 ?>
 <main id="main-content">
 
-<section class="about-hero" aria-labelledby="about-h">
-  <p class="phead__k"><?= vf_e((string)visitfy_get($contentConfig, 'about.eyebrow', 'Über uns')) ?></p>
-  <h1 id="about-h"><?= vf_e((string)visitfy_get($contentConfig, 'about.title', 'Über Visitfy')) ?></h1>
-  <p class="about-hero__lead"><?= vf_e((string)visitfy_get($contentConfig, 'about.paragraph_1', 'Wir machen Ihre Location digital erlebbar.')) ?></p>
-  <figure class="about-hero__who">
-    <?= vf_team_pic($contentConfig, ['sizes' => '(max-width: 900px) 110px, 160px', 'loading' => 'eager']) ?>
+<!-- Hero wie die Startseite: Text links unten, rechts ein sich drehender Raum aus Punkten (assets/js/hero.js) -->
+<section class="hero about-hero" aria-labelledby="about-h">
+  <div class="hero__orb" data-orb="cube" aria-hidden="true"><canvas></canvas></div>
+  <p class="hero__deg" aria-hidden="true"><b data-orb-deg>0</b>°</p>
+  <div class="hero__copy">
+    <h1 class="hero__h1" id="about-h"><span class="hero__kicker"><?= vf_e((string)visitfy_get($contentConfig, 'about.eyebrow', 'Über uns')) ?></span><span class="hero__title"><?= vf_e((string)visitfy_get($contentConfig, 'about.title', 'Über Visitfy')) ?></span></h1>
+    <p class="hero__sub about-hero__lead"><?= vf_e((string)visitfy_get($contentConfig, 'about.paragraph_1', 'Wir machen Ihre Location digital erlebbar.')) ?></p>
+  </div>
+</section>
+<script>
+<?= file_get_contents(__DIR__ . '/../assets/js/hero.js') ?>
+</script>
+
+<section class="about-who" aria-label="Wer hinter Visitfy steht">
+  <figure class="about-hero__who up">
+    <?= vf_team_pic($contentConfig, ['sizes' => '(max-width: 900px) 110px, 160px']) ?>
     <figcaption>
       <b><?= vf_e((string)visitfy_get($contentConfig, 'team.kristian_name', 'Kristian Meister')) ?></b>
       <span><?= vf_e((string)visitfy_get($contentConfig, 'team.kristian_role', 'Geschäftsführer')) ?></span>

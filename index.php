@@ -142,8 +142,8 @@ require __DIR__ . '/partials/header.php';
 
 <!-- 1 · HERO: schwarz/weiß, Text links unten, rechts die 360°-Punktkugel (assets/js/hero.js) -->
 <section class="hero" id="start" aria-labelledby="hero-h">
-  <div class="hero__orb" aria-hidden="true"><canvas></canvas></div>
-  <p class="hero__deg" aria-hidden="true"><b>0</b>°</p>
+  <div class="hero__orb" data-orb="sphere" aria-hidden="true"><canvas></canvas></div>
+  <p class="hero__deg" aria-hidden="true"><b data-orb-deg>0</b>°</p>
   <div class="hero__copy">
     <h1 class="hero__h1" id="hero-h"><span class="hero__kicker">360°-Rundgänge für Ihr Unternehmen</span><span class="hero__title">Treten Sie ein.</span></h1>
     <p class="hero__sub">Kunden sehen sich bei Ihnen um, bevor sie kommen. In maximal 5&nbsp;Tagen online.</p>

@@ -284,4 +284,31 @@ if (is_file($dsFile)) {
     }
 }
 
+/* ── 7) Datenschutz: Verantwortlicher mit denselben Angaben wie im Impressum (statt der Platzhalter), einmalig.
+        Die Angaben werden auf dem Server aus pages/impressum.php gelesen – sie stehen nicht im Repository. ── */
+$imFile = $root . '/pages/impressum.php';
+if (is_file($dsFile) && is_file($imFile)) {
+    $ds = (string)file_get_contents($dsFile);
+    if (strpos($ds, '[Name des Verantwortlichen]') !== false || strpos($ds, '[Adresse]') !== false) {
+        $im = (string)file_get_contents($imFile);
+        $lines = static function (string $html): array {
+            $parts = preg_split('~<br\s*/?>~i', $html) ?: [];
+            return array_values(array_filter(array_map('trim', $parts), static fn($l) => $l !== ''));
+        };
+        $addr = preg_match('~<h2>Angaben gemäß § 5 [^<]*</h2>\s*<p>(.*?)</p>~su', $im, $m) ? $lines($m[1]) : [];
+        $contact = preg_match('~<h2>Kontakt</h2>\s*<p>(.*?)</p>~su', $im, $m) ? $lines($m[1]) : [];
+        $contact = array_values(array_filter($contact, static fn($l) => preg_match('~^(Telefon|E-Mail)~u', $l)));
+        $pattern = '~(<h2>1\. Verantwortlicher</h2>\s*)<p>.*?</p>~su';
+        if (count($addr) < 3 || !$contact || preg_match_all($pattern, $ds) !== 1) {
+            out('pages/datenschutz.php: Verantwortlicher nicht automatisch ergänzt (Impressum oder Abschnitt 1 nicht erkannt) – bitte von Hand eintragen');
+        } else {
+            $pad = "\n          ";
+            $block = "<p>{$pad}Visitfy<br>{$pad}" . implode("<br>{$pad}", $addr) . "\n        </p>\n        <p>{$pad}" . implode("<br>{$pad}", $contact) . "\n        </p>";
+            $ds = preg_replace_callback($pattern, static fn($mm) => $mm[1] . $block, $ds, 1);
+            file_put_contents($dsFile, $ds, LOCK_EX);
+            out('pages/datenschutz.php: Verantwortlicher mit Name, Anschrift und Kontakt aus dem Impressum ergänzt');
+        }
+    }
+}
+
 exit(0);
