@@ -1,102 +1,109 @@
-/* Visitfy3 – assets/js/hero.js · wird inline in index.php ausgegeben (vor dem ersten Bild). */
+/* Visitfy3 – assets/js/hero.js · wird inline in index.php ausgegeben (direkt nach Hero und Geräte-Bühne). */
 {
-  /* Hero: Der Rundgang füllt erst den Bildschirm und wird beim Scrollen zum Display des Laptops.
-     Läuft direkt nach dem Hero-Markup, damit vor dem ersten Bild schon der Startzustand steht.
-     Großer Bildschirm mit Maus: der ganze 3D-Laptop zoomt heraus.
-     Handy/Tablet („flip“): nur das Bild (eine Ebene) schrumpft per transform in das Display, der Laptop
-     steht still und blendet sich ein – auf dem Handy müsste der Laptop sonst bis zu 7-fach skaliert
-     und neu gerastert werden, das ruckelt. */
+  /* Hero: eine Kugel aus quadratischen Punkten (wie die Punktekarte), die sich langsam dreht –
+     der 360°-Blick als Zeichnung, schwarz/weiß, ohne Foto. Eine Leinwand, pro Bild nur fillRect:
+     läuft auch auf dem Handy flüssig. Mit Maus folgt die Kugel dem Zeiger, die Gradzahl zählt mit.
+     Pausiert, sobald der Hero nicht mehr zu sehen ist. Ohne Bewegung (reduced motion): ein Standbild. */
   const hero = document.getElementById('start');
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (hero && !still) {
-    hero.classList.add('hero--scroll');
-    const stage = hero.querySelector('.hero__stage');
-    const lap = hero.querySelector('.hero__laptop');
-    const scr = lap.querySelector('.device__screen');
-    const phone = hero.querySelector('.hero__phone');
-    const tab = hero.querySelector('.hero__tablet');
-    const copy = hero.querySelector('.hero__copy');
-    const shade = hero.querySelector('.hero__shade');
-    const tag = hero.querySelector('.hero__tag');
-    const glare = lap.querySelector('.device__glare');
-    const flip = matchMedia('(pointer: coarse), (max-width: 900px)').matches;
-    let shot = null, fs = 1, fdx = 0, fdy = 0;
-    if (flip) {
-      hero.classList.add('hero--flip');
-      shot = document.createElement('div');
-      shot.className = 'hero__shot';
-      shot.setAttribute('aria-hidden', 'true');
-      const pic = scr.querySelector('picture, img');
-      if (pic) shot.append(pic.cloneNode(true));
-      stage.insertBefore(shot, hero.querySelector('.hero__shade'));
+  const cv = hero && hero.querySelector('.hero__orb canvas');
+  const ctx = cv && cv.getContext('2d');
+  if (ctx) {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const mouse = matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const deg = hero.querySelector('.hero__deg b');
+    const small = Math.min(innerWidth, innerHeight) < 700;
+    const RAD = Math.PI / 180;
+
+    /* Punkte auf Breiten- und Längenkreisen */
+    const stepLat = small ? 7.5 : 6, perEq = small ? 56 : 76;
+    const pts = [];
+    for (let lat = -84; lat <= 84.01; lat += stepLat) {
+      const c = Math.cos(lat * RAD), y = Math.sin(lat * RAD);
+      const n = Math.max(6, Math.round(perEq * c));
+      const eq = Math.abs(lat) < 0.01 ? 1.55 : 1;
+      for (let i = 0; i < n; i++) {
+        const lon = (i / n) * Math.PI * 2;
+        pts.push(c * Math.sin(lon), y, c * Math.cos(lon), eq);
+      }
     }
-    const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-    let vw = 0, vh = 0, s0 = 1, dx = 0, dy = 0, wx = 0, wy = 0, last = -1;
 
-    const measure = () => {
-      vw = stage.clientWidth;
-      vh = stage.clientHeight;
-      const w = lap.offsetWidth, h = lap.offsetHeight;
-      let x = 0, y = 0, el = scr;
-      while (el && el !== lap) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; }
-      const sw = scr.offsetWidth, sh = scr.offsetHeight;
-      dx = x + sw / 2 - w / 2;
-      dy = y + sh / 2 - h / 2;
-      s0 = Math.max(vw / sw, vh / sh) * 1.02;
-      wx = lap.offsetLeft;
-      wy = lap.offsetTop;
-      if (shot) {
-        /* Bild-Ebene genau über das Display legen (Laptop ist hier nie transformiert) */
-        const sr = scr.getBoundingClientRect(), st = stage.getBoundingClientRect();
-        const l = sr.left - st.left, t = sr.top - st.top;
-        shot.style.cssText = `left:${l}px;top:${t}px;width:${sr.width}px;height:${sr.height}px;border-radius:${getComputedStyle(scr).borderRadius}`;
-        fs = Math.max(vw / sr.width, vh / sr.height) * 1.02;
-        fdx = vw / 2 - (l + sr.width / 2);
-        fdy = vh / 2 - (t + sr.height / 2);
+    const TILT_X = -0.44, TILT_Z = 0.3, SPEED = (Math.PI * 2) / 52;
+    let size = 0, dpr = 1, yaw = 0.6, ox = 0, oy = 0, tx = 0, ty = 0, grow = still ? 1 : 0;
+    let raf = 0, prev = 0, seen = true, shown = -1;
+
+    const fit = () => {
+      const css = cv.clientWidth;
+      dpr = Math.min(2, devicePixelRatio || 1);
+      const px = Math.round(css * dpr);
+      if (px && px !== size) { size = px; cv.width = px; cv.height = px; }
+    };
+
+    const draw = () => {
+      if (!size) return;
+      const a = yaw + ox, p = TILT_X + oy;
+      const ca = Math.cos(a), sa = Math.sin(a), cp = Math.cos(p), sp = Math.sin(p), cz = Math.cos(TILT_Z), sz = Math.sin(TILT_Z);
+      const R = size * 0.4, mid = size / 2, unit = Math.max(dpr, size * 0.0062) * (0.35 + 0.65 * grow);
+      ctx.clearRect(0, 0, size, size);
+      ctx.fillStyle = '#fff';
+      for (let i = 0; i < pts.length; i += 4) {
+        const x0 = pts[i], y0 = pts[i + 1], z0 = pts[i + 2];
+        const x1 = x0 * ca + z0 * sa, z1 = z0 * ca - x0 * sa;          /* Drehung um die eigene Achse */
+        const y2 = y0 * cp - z1 * sp, z2 = y0 * sp + z1 * cp;          /* nach vorn geneigt */
+        const x3 = x1 * cz - y2 * sz, y3 = x1 * sz + y2 * cz;          /* leicht gekippt */
+        const t = (z2 + 1) / 2, k = 1 / (1 - z2 * 0.24);
+        const s = unit * (0.42 + 0.58 * t) * k * pts[i + 3];
+        ctx.globalAlpha = (0.09 + 0.91 * t * t) * grow;
+        ctx.fillRect(mid + x3 * R * k - s / 2, mid - y3 * R * k - s / 2, s, s);
       }
-      last = -1;
-    };
-
-    const progress = () => {
-      const r = hero.getBoundingClientRect();
-      return clamp(-r.top / Math.max(1, hero.offsetHeight - vh));
-    };
-
-    const render = (p) => {
-      if (Math.abs(p - last) < 0.0004) return;
-      last = p;
-      const e = ease(clamp((p - 0.03) / 0.5));
-      if (shot) {
-        const s = Math.pow(fs, 1 - e);
-        shot.style.transform = `translate3d(${(fdx * (1 - e)).toFixed(2)}px,${(fdy * (1 - e)).toFixed(2)}px,0) scale(${s.toFixed(4)})`;
-        shot.style.opacity = e > 0.995 ? 0 : 1;
-        lap.style.opacity = clamp((e - 0.3) / 0.55).toFixed(3);
-      } else {
-        const s = Math.pow(s0, 1 - e);
-        const cx = vw / 2 + (wx + dx - vw / 2) * e;
-        const cy = vh / 2 + (wy + dy - vh / 2) * e;
-        lap.style.transform = `translate(${(cx - wx - s * dx).toFixed(2)}px,${(cy - wy - s * dy).toFixed(2)}px) scale(${s.toFixed(4)})`;
+      ctx.globalAlpha = 1;
+      if (deg) {
+        const d = ((Math.round(a / RAD) % 360) + 360) % 360;
+        if (d !== shown) { shown = d; deg.textContent = d; }
       }
-      if (glare) glare.style.opacity = (e * 0.85).toFixed(3);
-      const c = clamp(1 - p / 0.1);
-      copy.style.opacity = c;
-      copy.style.transform = `translateY(${((1 - c) * -4).toFixed(2)}vh)`;
-      copy.style.visibility = c < 0.02 ? 'hidden' : '';
-      shade.style.opacity = c;
-      const e2 = ease(clamp((p - 0.42) / 0.3));
-      const e3 = ease(clamp((p - 0.5) / 0.3));
-      phone.style.opacity = e2;
-      phone.style.transform = `translate(${((1 - e2) * -6).toFixed(2)}vw,${((1 - e2) * 60).toFixed(2)}vh)`;
-      tab.style.opacity = e3;
-      tab.style.transform = `translate(${((1 - e3) * 6).toFixed(2)}vw,${((1 - e3) * 60).toFixed(2)}vh)`;
-      const e4 = ease(clamp((p - 0.74) / 0.16));
-      tag.style.opacity = e4;
-      tag.style.transform = `translateY(${((1 - e4) * 3).toFixed(2)}vh)`;
     };
 
-    hero.heroCtl = { measure, render, progress };
-    measure();
-    render(progress());
+    const loop = (now) => {
+      const dt = Math.min(0.05, (now - prev) / 1000);
+      prev = now;
+      yaw += SPEED * dt;
+      const k = 1 - Math.exp(-dt * 3.2);
+      ox += (tx - ox) * k;
+      oy += (ty - oy) * k;
+      if (grow < 1) grow = Math.min(1, grow + dt / 1.3);
+      draw();
+      raf = seen ? requestAnimationFrame(loop) : 0;
+    };
+    const start = () => { if (!raf && seen && !still) { prev = performance.now(); raf = requestAnimationFrame(loop); } };
+
+    fit();
+    draw();
+    let rT = 0;
+    addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { fit(); draw(); }, 120); });
+    if (!still) {
+      if (mouse) {
+        addEventListener('pointermove', (e) => {
+          if (e.pointerType !== 'mouse') return;
+          tx = ((e.clientX / innerWidth) * 2 - 1) * 0.7;
+          ty = ((e.clientY / innerHeight) * 2 - 1) * 0.26;
+        }, { passive: true });
+      }
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver((list) => { seen = list[list.length - 1].isIntersecting; start(); }).observe(hero);
+      }
+      start();
+    }
+  }
+
+  /* Geräte-Bühne: Laptop, Handy und Tablet kommen einmal herein, sobald sie zu sehen sind (nur transform/opacity). */
+  const scene = document.querySelector('.showcase .hero__scene');
+  if (scene) {
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((list) => {
+        if (list.some((en) => en.isIntersecting)) { scene.classList.add('is-in'); io.disconnect(); }
+      }, { threshold: 0.28 });
+      io.observe(scene);
+    } else {
+      scene.classList.add('is-in');
+    }
   }
 }

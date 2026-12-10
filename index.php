@@ -53,11 +53,10 @@ $jsonLd = [[
     ],
 ]];
 
-/* Hero: Rundgang der Buddha Lounge, randlos; wird beim Scrollen zum Laptop-Display */
+/* Bild im Laptop der Geräte-Bühne (Rundgang der Buddha Lounge); der Hero selbst kommt ohne Foto aus */
 $heroImg = 'tour-1VKyHfuxX8J';
 $heroWidths = [640, 1024, 1440, 2000];
-$heroSizes = '(max-aspect-ratio: 8/5) 160vh, 100vw';
-$headExtra = vf_preload($heroImg, $heroWidths, $heroSizes);
+$heroSizes = '(max-width: 760px) 88vw, 50vw';
 $navCurrent = 'home';
 
 /* Rundgänge (Admin › Rundgänge, tours.json) */
@@ -141,25 +140,28 @@ require __DIR__ . '/partials/header.php';
 ?>
 <main id="main-content">
 
-<!-- 1 · HERO: der Rundgang randlos, dann wird er zum Laptop-Display -->
+<!-- 1 · HERO: schwarz/weiß, Text links unten, rechts die 360°-Punktkugel (assets/js/hero.js) -->
 <section class="hero" id="start" aria-labelledby="hero-h">
-  <div class="hero__stage">
-    <div class="hero__copy">
-      <h1 class="hero__h1" id="hero-h"><span class="hero__kicker">360°-Rundgänge für Ihr Unternehmen</span><span class="hero__title">Treten Sie ein.</span></h1>
-      <p class="hero__sub">Kunden sehen sich bei Ihnen um, bevor sie kommen. In maximal 5&nbsp;Tagen online.</p>
-      <div class="hero__cta">
-        <a class="btn" href="#kontakt">Kostenloses Angebot</a>
-        <a class="link" href="#rundgaenge">Rundgänge ansehen</a>
-      </div>
+  <div class="hero__orb" aria-hidden="true"><canvas></canvas></div>
+  <p class="hero__deg" aria-hidden="true"><b>0</b>°</p>
+  <div class="hero__copy">
+    <h1 class="hero__h1" id="hero-h"><span class="hero__kicker">360°-Rundgänge für Ihr Unternehmen</span><span class="hero__title">Treten Sie ein.</span></h1>
+    <p class="hero__sub">Kunden sehen sich bei Ihnen um, bevor sie kommen. In maximal 5&nbsp;Tagen online.</p>
+    <div class="hero__cta">
+      <a class="btn" href="#kontakt">Kostenloses Angebot</a>
+      <a class="link" href="#rundgaenge">Rundgänge ansehen</a>
     </div>
-    <div class="hero__scene" aria-hidden="true">
-      <div class="dev hero__laptop" data-tilt><?= vf_device('laptop', vf_pic($heroImg, $heroWidths, ['class' => 'device__media', 'sizes' => $heroSizes, 'loading' => 'eager', 'prio' => 'high', 'w' => 2000, 'h' => 1125, 'lqip' => true]), '16 / 10') ?></div>
-      <div class="dev hero__tablet" data-tilt><?= vf_device('tablet', vf_pic('tablet-dollhouse', [480, 800], ['class' => 'device__media', 'sizes' => '(max-width: 760px) 34vw, 17vw', 'prio' => 'low', 'loading' => 'eager', 'w' => 800, 'h' => 1046]), '2043 / 2672') ?></div>
-      <div class="dev hero__phone" data-tilt><?= vf_device('phone', vf_pic('phone-dollhouse', [400, 640], ['class' => 'device__media', 'sizes' => '(max-width: 760px) 26vw, 12vw', 'prio' => 'low', 'loading' => 'eager', 'w' => 640, 'h' => 1391]), '1206 / 2622') ?></div>
-    </div>
-    <div class="hero__shade"></div>
-    <p class="hero__tag">Auf jedem Gerät. <span>Ohne App.</span></p>
   </div>
+</section>
+
+<!-- 1b · GERÄTE: Laptop, Handy und Tablet, ohne Scroll-Übergang -->
+<section class="showcase" aria-labelledby="showcase-h">
+  <div class="hero__scene" aria-hidden="true">
+    <div class="dev hero__laptop" data-tilt><?= vf_device('laptop', vf_pic($heroImg, $heroWidths, ['class' => 'device__media', 'sizes' => $heroSizes, 'w' => 2000, 'h' => 1125, 'lqip' => true]), '16 / 10') ?></div>
+    <div class="dev hero__tablet" data-tilt><?= vf_device('tablet', vf_pic('tablet-dollhouse', [480, 800], ['class' => 'device__media', 'sizes' => '(max-width: 760px) 34vw, 17vw', 'w' => 800, 'h' => 1046]), '2043 / 2672') ?></div>
+    <div class="dev hero__phone" data-tilt><?= vf_device('phone', vf_pic('phone-dollhouse', [400, 640], ['class' => 'device__media', 'sizes' => '(max-width: 760px) 26vw, 12vw', 'w' => 640, 'h' => 1391]), '1206 / 2622') ?></div>
+  </div>
+  <h2 class="hero__tag" id="showcase-h">Auf jedem Gerät. <span>Ohne App.</span></h2>
 </section>
 <script>
 <?= file_get_contents(__DIR__ . '/assets/js/hero.js') ?>
@@ -280,7 +282,7 @@ require __DIR__ . '/partials/header.php';
     <a class="btn" href="<?= vf_e(visitfy_page_url('partner')) ?>">Partner werden</a>
   </div>
   <figure class="up">
-    <svg class="map" viewBox="0 0 560 760" role="img" aria-label="Deutschlandkarte mit <?= (int)$net['stats']['partners'] ?> Partnerstandorten von Flensburg bis Stuttgart und freien Regionen im Süden"><?= vf_dots_map($net) ?><text x="239" y="46.6">Flensburg</text></svg>
+    <svg class="map" viewBox="0 0 560 760" role="img" aria-label="Deutschlandkarte mit <?= (int)$net['stats']['partners'] ?> Partnerstandorten von Flensburg bis Hanau und freien Regionen im Süden"><?= vf_dots_map($net) ?><text x="239" y="46.6">Flensburg</text></svg>
     <figcaption class="map__legend"><span>Partner</span><span>frei</span></figcaption>
   </figure>
 </section>

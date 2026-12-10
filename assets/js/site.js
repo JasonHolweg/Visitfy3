@@ -1,6 +1,6 @@
 /* Visitfy3 – assets/js/site.js · Design 2026 („v4“). Ohne Bibliotheken.
    Kern (Menü, Einblenden, Geräte, Formulare), Startseite (Ergebnisse, Rundgänge, Foto/Rundgang),
-   Partnerseite (Zahlen, Rechner, Dashboard, Empfehlung, Stimmen). Der Hero-Ablauf steht inline in index.php. */
+   Partnerseite (Zahlen, Rechner, Dashboard, Empfehlung, Stimmen). Hero-Kugel und Geräte-Bühne: assets/js/hero.js (inline in index.php). */
 {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const preview = document.documentElement.hasAttribute('data-preview');
@@ -8,7 +8,6 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-  const heroCtl = document.getElementById('start')?.heroCtl || null;
 
   /* Menü auf dem Handy */
   const menuBtn = $('.nav__menu');
@@ -142,7 +141,6 @@
   let ticking = false;
   const frameUpdate = () => {
     ticking = false;
-    if (heroCtl) heroCtl.render(heroCtl.progress());
     if (revCtl) revCtl();
   };
   const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(frameUpdate); } };
@@ -150,9 +148,8 @@
   let rT = 0;
   addEventListener('resize', () => {
     clearTimeout(rT);
-    rT = setTimeout(() => { if (heroCtl) heroCtl.measure(); measureDevs(); onScroll(); }, 120);
+    rT = setTimeout(() => { measureDevs(); onScroll(); }, 120);
   });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (heroCtl) heroCtl.measure(); onScroll(); });
   frameUpdate();
 
   /* Geräte: leichtes Schweben und Neigung zum Mauszeiger */
@@ -174,15 +171,13 @@
       T.x += (T.tx - T.x) * k;
       T.y += (T.ty - T.y) * k;
       const t = now / 1000;
-      const heroK = heroCtl ? ease(clamp((heroCtl.progress() - 0.7) / 0.2)) : 1;
       let i = 0;
       live.forEach((w) => {
         const d = w.firstElementChild;
-        const m = w.closest('.hero') ? heroK : 1;
         i += 1;
-        d.style.setProperty('--ty', (T.x * 4 * m).toFixed(3));
-        d.style.setProperty('--tx', (-T.y * 3 * m).toFixed(3));
-        d.style.setProperty('--fy', (Math.sin(t * 0.8 + i * 1.7) * (widths.get(w) || 0) * 0.008 * m).toFixed(2) + 'px');
+        d.style.setProperty('--ty', (T.x * 4).toFixed(3));
+        d.style.setProperty('--tx', (-T.y * 3).toFixed(3));
+        d.style.setProperty('--fy', (Math.sin(t * 0.8 + i * 1.7) * (widths.get(w) || 0) * 0.008).toFixed(2) + 'px');
         d.style.setProperty('--gx', (T.x * 6).toFixed(2) + '%');
         d.style.setProperty('--gy', (-T.y * 3).toFixed(2) + '%');
       });

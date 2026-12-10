@@ -12,7 +12,7 @@ return [
     'stand' => 'Oktober 2026',
 
     'stats' => [
-        'partners'      => 13,     // aktive Partner
+        'partners'      => 12,     // aktive Partner
         'avg_revenue'   => 7842,   // Ø Monatsumsatz pro Partner in €
         'avg_tours'     => 11,     // Ø verkaufte Rundgänge pro Monat
     ],
@@ -36,7 +36,6 @@ return [
         ['name' => 'Rheingau',    'region' => 'Hessen',             'x' => 140.7, 'y' => 484.4],
         ['name' => 'Hanau',       'region' => 'Hessen',             'x' => 189.3, 'y' => 476.5],
         ['name' => 'Nahe',        'region' => 'Rheinland-Pfalz',    'x' => 125.0, 'y' => 501.1],
-        ['name' => 'Stuttgart',   'region' => 'Baden-Württemberg',  'x' => 202.5, 'y' => 602.8],
     ],
 
     // Fokus-Gebiete: freie Städte im Süden, auf der Karte beschriftet (wichtigste zuerst)
@@ -79,6 +78,7 @@ return [
         ['name' => 'Ingolstadt', 'x' => 340.5, 'y' => 603.9],
         ['name' => 'Passau', 'x' => 464.6, 'y' => 619.1],
         ['name' => 'Konstanz', 'x' => 200.2, 'y' => 705.3],
+        ['name' => 'Stuttgart', 'x' => 202.5, 'y' => 602.8],
     ],
 
     // Alle Bundesländer – daraus berechnet die Seite, wo es noch keinen Partner gibt.
@@ -89,5 +89,5 @@ return [
         'Saarland', 'Sachsen', 'Sachsen-Anhalt', 'Schleswig-Holstein', 'Thüringen',
     ],
     // Reihenfolge, in der freie Bundesländer genannt werden (Süden zuerst)
-    'states_priority' => ['Bayern', 'Nordrhein-Westfalen', 'Sachsen', 'Thüringen', 'Sachsen-Anhalt', 'Mecklenburg-Vorpommern', 'Saarland', 'Bremen'],
+    'states_priority' => ['Bayern', 'Baden-Württemberg', 'Nordrhein-Westfalen', 'Sachsen', 'Thüringen', 'Sachsen-Anhalt', 'Mecklenburg-Vorpommern', 'Saarland', 'Bremen'],
 ];

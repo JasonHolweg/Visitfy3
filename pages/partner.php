@@ -178,7 +178,7 @@ $jsonLd = [[
 
 
 /* Karte: beschriftete Orte (Rest ohne Namen, damit sich nichts überlappt); l = Name links vom Punkt */
-$labelsOn = ['Flensburg' => 'r', 'Kiel' => 'r', 'Hamburg' => 'r', 'Hannover' => 'r', 'Osnabrück' => 'l', 'Berlin-Neukölln' => 'r', 'Hanau' => 'r', 'Stuttgart' => 'r'];
+$labelsOn = ['Flensburg' => 'r', 'Kiel' => 'r', 'Hamburg' => 'r', 'Hannover' => 'r', 'Osnabrück' => 'l', 'Berlin-Neukölln' => 'r', 'Hanau' => 'r'];
 $labelsOpen = ['München' => 'r', 'Nürnberg' => 'r', 'Regensburg' => 'r', 'Karlsruhe' => 'l', 'Freiburg' => 'l'];
 $mapLabel = static function (array $p, int $i, string $side, bool $open) use ($mapW, $mapH): string {
     $name = str_starts_with($p['name'], 'Berlin') ? 'Berlin' : $p['name'];
@@ -216,7 +216,7 @@ require __DIR__ . '/../partials/header.php';
     </dl>
   </div>
   <figure class="ph__map" id="pw-map">
-    <div class="pmap" role="img" aria-label="Deutschlandkarte mit <?= $partners ?> Visitfy-Partnern von Flensburg bis Stuttgart. Freie Regionen unter anderem in <?= $h($listDe($openNames)) ?>."><svg class="map" viewBox="<?= $h($map['viewbox']) ?>" aria-hidden="true" focusable="false"><?= vf_dots_map($net) ?></svg><?php
+    <div class="pmap" role="img" aria-label="Deutschlandkarte mit <?= $partners ?> Visitfy-Partnern von Flensburg bis Hanau. Freie Regionen unter anderem in <?= $h($listDe($openNames)) ?>."><svg class="map" viewBox="<?= $h($map['viewbox']) ?>" aria-hidden="true" focusable="false"><?= vf_dots_map($net) ?></svg><?php
       foreach ($net['active'] as $i => $p) { if (isset($labelsOn[$p['name']])) echo $mapLabel($p, $i, $labelsOn[$p['name']], false); }
       foreach ($net['open'] as $i => $p) { if (isset($labelsOpen[$p['name']])) echo $mapLabel($p, $i, $labelsOpen[$p['name']], true); }
     ?></div>

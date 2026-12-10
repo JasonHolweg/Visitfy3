@@ -195,6 +195,11 @@ Stand: 2026-12-07 · Branch: `redesign/v4` (Design 2026, Phasen 29–30); Phase 
   - [x] 30e Handy flüssig: Hero auf Touch/≤ 900 px im „flip“-Modus (nur die Bild-Ebene schrumpft per transform ins Display, Laptop blendet ein), Foto→Rundgang nur noch mit transform/opacity statt clip-path/top/left, Schweben/Neigen der Geräte nur mit Maus, Navigation ohne Weichzeichner auf Touch. Gemessen (Handy-Emulation, 4× CPU): Raster-Arbeit Hero −88 %, Foto→Rundgang −82 %, Stil-Neuberechnung Hero −87 %, durchgehend 60 fps
   - [x] 30f Favicon (`favicon.ico`, `assets/img/icons/`, `site.webmanifest`) und Vorschaubilder je Seite (`assets/img/og/*.jpg`, 1200 × 630, mit `?v=`); neu erzeugen mit `python3 tools/og/make.py` gegen einen lokalen PHP-Server (Vorlage `tools/og/og.php`, wird nie deployt)
 
+- [x] **Phase 31 – Hero schwarz/weiß mit 360°-Punktkugel (10.12.2026)**
+  - [x] 31a Hero ohne Foto und ohne Scroll-Übergang: Text links unten, dahinter eine sich drehende Kugel aus quadratischen Punkten (Leinwand in `.hero__orb`, `assets/js/hero.js`), Gradzahl zählt mit (`.hero__deg`); mit Maus folgt die Kugel dem Zeiger, pausiert außerhalb des Bildschirms, bei „reduced motion“ Standbild. Kein Hero-Bild-Preload mehr
+  - [x] 31b Geräte (Laptop, Handy, Tablet) als eigene Bühne `.showcase` direkt darunter: stehen fest und kommen einmal per transform/opacity herein – der alte Foto→Laptop-Ablauf (`hero--scroll`, `hero--flip`, `hero__shot`, `heroCtl`) ist entfernt
+  - [x] 31c Partner: Stuttgart nicht mehr aktiv (auf der Karte als freier Punkt), 12 Partner in 7 Bundesländern, Baden-Württemberg zählt als frei; Vorschaubild `assets/img/og/partner.jpg` neu erzeugt
+
 ## SEO/GEO-Plan (Stand 17.10.2026)
 
 - [ ] Phase 0 live: Sitemap in Google Search Console einreichen, Bing Webmaster Tools (Import aus GSC), Datenschutz-Absatz zur Statistik; in Cloudflare prüfen, dass KI-Crawler nicht blockiert werden (Sicherheit → Bots / KI-Crawler-Steuerung) – sonst sind robots.txt-Freigaben und llms.txt wirkungslos
