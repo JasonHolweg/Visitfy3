@@ -14,7 +14,7 @@ $footEmail = (string)visitfy_get($footContent, 'footer.contact_email', 'info@vis
 $footHome = visitfy_page_url('home');
 ?>
 <footer class="foot light">
-  <div class="foot__top"><?= vf_svg('logo-lockup') ?><p><?= vf_e(visitfy_split_lines((string)visitfy_get($footContent, 'footer.brand_text', 'Ihre Location. Virtuell erlebt.'))[0] ?? 'Ihre Location. Virtuell erlebt.') ?></p></div>
+  <div class="foot__top"><?= vf_svg('logo-stacked') ?><p><?= vf_e(visitfy_split_lines((string)visitfy_get($footContent, 'footer.brand_text', 'Ihre Location. Virtuell erlebt.'))[0] ?? 'Ihre Location. Virtuell erlebt.') ?></p></div>
   <div class="foot__cols">
     <div><h3>Visitfy</h3><ul>
       <li><a href="<?= vf_e($footHome) ?>#rundgaenge">Rundgänge</a></li>

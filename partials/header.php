@@ -28,7 +28,7 @@ $cur = static fn(string $key): string => ($key !== '' && $key === $navCurrent) ?
 <a class="vh" href="#main-content">Zum Inhalt springen</a>
 
 <header class="nav">
-  <a class="nav__logo" href="<?= vf_e($homeUrl) ?>" aria-label="Visitfy – Startseite"><?= vf_svg('logo-lockup') ?></a>
+  <a class="nav__logo" href="<?= vf_e($homeUrl) ?>" aria-label="Visitfy – Startseite"><?= vf_svg('logo-stacked') ?></a>
   <nav aria-label="Hauptnavigation">
     <ul class="nav__links">
 <?php foreach ($navLinks as [$label, $href, $key]): ?>
